@@ -1,0 +1,38 @@
+groups:
+  - name: repoprism
+    rules:
+      - alert: RepoPrismHighAskLatency
+        expr: histogram_quantile(0.95, sum by (le) (rate(repoprism_ask_latency_seconds_bucket[5m]))) > 5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "RepoPrism /ask p95 above 5s"
+          description: "Check LLM/provider latency, retrieval latency and the answer cache hit ratio."
+
+      - alert: RepoPrismHigh5xxRate
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "More than 5% of requests are 5xx"
+          description: "Inspect LLM errors, retrieval failures and the database."
+
+      - alert: RepoPrismRateLimitSpike
+        expr: sum(rate(repoprism_ratelimit_rejected_total[5m])) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Sustained rate-limit rejections"
+          description: "A client is being throttled heavily; check the demo key policy or capacity."
+
+      - alert: RepoPrismNoIngestionActivity
+        expr: increase(repoprism_ingest_docs_total[6h]) == 0
+        for: 6h
+        labels:
+          severity: info
+        annotations:
+          summary: "No documents ingested in 6h"
+          description: "Expected on a quiet instance; check if re-indexing should be scheduled."

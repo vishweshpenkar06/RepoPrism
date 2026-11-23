@@ -259,6 +259,15 @@ agent-written under the owner's delegation (ADR-0016). Review before quoting as 
 - SSE streams send keep-alive comments every 10 s; timeout follows `repoprism.ask.timeout`.
 - 200+ tests green after the changes.
 
+## v0.2.0 — M5: chat UI, MCP documents, alerts (complete)
+
+- Static single-page chat UI at `/` (same origin, no build step): API key stored locally, repo picker,
+  ask with SSE streaming, cross-repo search, citations and refusal reasons.
+- MCP gains `list_documents` (up to 500 docs with paths/titles/URLs); tool count is now six.
+- Prometheus alert rules committed (`deploy/prometheus/alerts.yml`) and mounted in Compose:
+  high ask p95, 5xx ratio, rate-limit spike, ingestion inactivity.
+- Tests cover the static page and `list_documents`; full suite green.
+
 **Known issues:**
 - Issue ingestion is capped at 300 by design.
 - Vector search always returns nearest neighbours, so a query with no lexical match still returns

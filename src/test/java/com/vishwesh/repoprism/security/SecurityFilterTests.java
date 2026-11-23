@@ -73,6 +73,13 @@ class SecurityFilterTests {
   }
 
   @Test
+  void servesTheStaticChatPageWithoutAnApiKey() throws Exception {
+    mvc.perform(get("/index.html"))
+        .andExpect(status().isOk())
+        .andExpect(content().string(Matchers.containsString("RepoPrism")));
+  }
+
+  @Test
   void rejectsRevokedApiKey() throws Exception {
     jdbc.sql("UPDATE api_key SET revoked = true WHERE label = 'bootstrap'").update();
 

@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RepoPrism</title>
+  <style>
+    :root { color-scheme: dark light; --bg:#0f1117; --card:#171a23; --line:#2a2f3d; --text:#e8eaf0; --muted:#9aa3b5; --accent:#7aa2ff; --good:#58c58a; --bad:#ff7a7a; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+    main { max-width: 860px; margin: 0 auto; padding: 32px 20px 80px; }
+    header { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+    h1 { font-size:26px; margin:0; letter-spacing:-0.02em; }
+    .tag { color:var(--muted); font-size:13px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-top:18px; }
+    label { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin-bottom:6px; }
+    input, select, textarea, button { font:inherit; }
+    input, select, textarea { width:100%; background:#0b0d13; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+    textarea { min-height:84px; resize:vertical; }
+    button { background:var(--accent); color:#08101f; border:0; border-radius:10px; padding:10px 16px; font-weight:650; cursor:pointer; }
+    button.secondary { background:transparent; color:var(--text); border:1px solid var(--line); }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .row { display:flex; gap:12px; flex-wrap:wrap; align-items:end; }
+    .row > * { flex:1 1 200px; }
+    .actions { display:flex; gap:10px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+    #status { color:var(--muted); font-size:13px; }
+    #answer { white-space:pre-wrap; margin-top:8px; }
+    .meta { color:var(--muted); font-size:13px; margin-top:8px; }
+    .citation { border-top:1px solid var(--line); padding:10px 0; }
+    .citation a { color:var(--accent); text-decoration:none; }
+    .snippet { color:var(--muted); font-size:13px; margin-top:4px; }
+    .bad { color:var(--bad); }
+    .good { color:var(--good); }
+    footer { color:var(--muted); font-size:12px; margin-top:28px; }
+    a { color:var(--accent); }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>RepoPrism</h1>
+    <span class="tag">grounded answers over GitHub docs, with citations</span>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label for="apiKey">API key</label>
+        <input id="apiKey" type="password" placeholder="X-API-Key">
+      </div>
+      <div>
+        <label for="repo">Repository</label>
+        <select id="repo"></select>
+      </div>
+    </div>
+    <div class="actions">
+      <label style="margin:0;display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:normal;color:var(--text)">
+        <input id="stream" type="checkbox" checked style="width:auto"> stream
+      </label>
+      <button class="secondary" id="refresh">Refresh repos</button>
+      <span id="status"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <label for="question">Question</label>
+    <textarea id="question" placeholder="How do I configure timeouts?"></textarea>
+    <div class="actions">
+      <button id="ask">Ask</button>
+      <button class="secondary" id="searchAll">Search all repos</button>
+      <span id="mode" class="tag">answer mode</span>
+    </div>
+    <div id="meta" class="meta"></div>
+    <div id="answer"></div>
+    <div id="citations"></div>
+  </div>
+
+  <footer>
+    Measured: hybrid hit@6 92.9% vs 87.5% vector-only (56 cases). Open source under MIT.
+  </footer>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const keyInput = $("apiKey"), repoSelect = $("repo"), question = $("question");
+  const answer = $("answer"), citations = $("citations"), meta = $("meta"), status = $("status");
+  let mode = "ask";
+
+  const savedKey = localStorage.getItem("repoprismKey");
+  if (savedKey) keyInput.value = savedKey;
+  keyInput.addEventListener("change", () => localStorage.setItem("repoprismKey", keyInput.value.trim()));
+
+  const headers = () => ({ "Content-Type": "application/json", "X-API-Key": keyInput.value.trim() });
+
+  async function loadRepos() {
+    status.textContent = "loading repositories...";
+    try {
+      const res = await fetch("/api/v1/repos", { headers: headers() });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const page = await res.json();
+      repoSelect.innerHTML = "";
+      for (const repo of page.items) {
+        const option = document.createElement("option");
+        option.value = repo.id;
+        option.textContent = `${repo.slug} — ${repo.status}`;
+        if (repo.status !== "READY") option.disabled = true;
+        repoSelect.appendChild(option);
+      }
+      status.textContent = `${page.total} repositories`;
+    } catch (e) {
+      status.textContent = "Could not load repositories (" + e.message + ")";
+    }
+  }
+
+  function resetOutput() {
+    answer.textContent = "";
+    citations.innerHTML = "";
+    meta.textContent = "";
+  }
+
+  function showRefusal(data, latency) {
+    meta.innerHTML = `<span class="bad">refused (${data.refusalReason || "unknown"})</span> · ${latency} ms`;
+  }
+
+  function showAnswer(data, latency) {
+    answer.textContent = data.answer;
+    meta.textContent = `${data.cached ? "cached" : "fresh"} · ${latency} ms`;
+    for (const citation of data.citations || []) {
+      const div = document.createElement("div");
+      div.className = "citation";
+      const link = document.createElement("a");
+      link.href = citation.url; link.target = "_blank"; link.rel = "noreferrer";
+      link.textContent = `[${citation.index}] ${citation.title || citation.url}`;
+      const snippet = document.createElement("div");
+      snippet.className = "snippet";
+      snippet.textContent = citation.snippet || "";
+      div.append(link, snippet);
+      citations.appendChild(div);
+    }
+  }
+
+  async function ask() {
+    const q = question.value.trim();
+    if (!q) return;
+    resetOutput();
+    status.textContent = "";
+    const started = performance.now();
+    if ($("stream").checked) {
+      await askStreaming(q, started);
+    } else {
+      await askJson(q, started);
+    }
+  }
+
+  async function askJson(q, started) {
+    const res = await fetch(`/api/v1/repos/${repoSelect.value}/ask`, {
+      method: "POST", headers: headers(), body: JSON.stringify({ question: q, topK: 6 })
+    });
+    if (!res.ok) { answer.textContent = "Request failed (HTTP " + res.status + ")"; return; }
+    const data = await res.json();
+    if (data.refused) showRefusal(data, Math.round(performance.now() - started));
+    else showAnswer(data, Math.round(performance.now() - started));
+  }
+
+  async function askStreaming(q, started) {
+    const res = await fetch(
+      `/api/v1/repos/${repoSelect.value}/ask/stream?question=${encodeURIComponent(q)}&topK=6`,
+      { headers: { "X-API-Key": keyInput.value.trim() } }
+    );
+    if (!res.ok || !res.body) { answer.textContent = "Stream failed (HTTP " + res.status + ")"; return; }
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "", event = "", finalAnswer = null;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split("\n\n");
+      buffer = parts.pop();
+      for (const part of parts) {
+        for (const line of part.split("\n")) {
+          if (line.startsWith("event:")) event = line.slice(6).trim();
+          else if (line.startsWith("data:")) {
+            const payload = line.slice(5).replace(/^ /, "");
+            if (event === "token") { answer.textContent += payload; }
+            else if (event === "final") {
+              try { finalAnswer = JSON.parse(payload); } catch (_) {}
+            }
+          }
+        }
+        event = "";
+      }
+    }
+    if (finalAnswer) {
+      if (finalAnswer.refused) { answer.textContent = finalAnswer.answer; showRefusal(finalAnswer, Math.round(performance.now() - started)); }
+      else showAnswer(finalAnswer, Math.round(performance.now() - started));
+    }
+  }
+
+  async function searchAll() {
+    const q = question.value.trim();
+    if (!q) return;
+    resetOutput();
+    mode = "search";
+    $("mode").textContent = "cross-repo search";
+    const res = await fetch(`/api/v1/search?q=${encodeURIComponent(q)}&k=6`, { headers: headers() });
+    if (!res.ok) { answer.textContent = "Search failed (HTTP " + res.status + ")"; return; }
+    const results = await res.json();
+    answer.textContent = results.length ? "" : "No results.";
+    for (const result of results) {
+      const div = document.createElement("div");
+      div.className = "citation";
+      const link = document.createElement("a");
+      link.href = result.url; link.target = "_blank"; link.rel = "noreferrer";
+      link.textContent = `${result.title || result.pathOrRef}`;
+      const snippet = document.createElement("div");
+      snippet.className = "snippet";
+      snippet.textContent = result.snippet;
+      div.append(link, snippet);
+      citations.appendChild(div);
+    }
+  }
+
+  $("refresh").addEventListener("click", loadRepos);
+  $("ask").addEventListener("click", ask);
+  $("searchAll").addEventListener("click", searchAll);
+  question.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask(); });
+  if (keyInput.value) loadRepos();
+  else status.textContent = "enter an API key to begin";
+})();
+</script>
+</body>
+</html>

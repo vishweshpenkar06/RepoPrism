@@ -68,6 +68,32 @@ public class RepoPrismMcpTools {
   }
 
   @McpTool(
+      name = "list_documents",
+      description =
+          """
+          List the indexed documents (README, docs pages, issues) for one repository. Use this to
+          discover valid `path` values for get_document or to see what is available before asking.
+          Input: repo = "owner/name". Output: up to 500 entries with kind, path, title and URL.
+          """)
+  public List<Map<String, Object>> listDocuments(
+      @McpToolParam(description = "Repository as owner/name", required = true) String repo) {
+    RepositoryRow repository = repository(repo);
+    List<Map<String, Object>> output = new ArrayList<>();
+    for (DocumentRow row : documents.findByRepository(repository.id())) {
+      Map<String, Object> entry = new LinkedHashMap<>();
+      entry.put("kind", row.kind().name());
+      entry.put("path", row.pathOrRef());
+      entry.put("title", row.title());
+      entry.put("url", row.url());
+      output.add(entry);
+      if (output.size() >= 500) {
+        break;
+      }
+    }
+    return output;
+  }
+
+  @McpTool(
       name = "search_docs",
       description =
           """

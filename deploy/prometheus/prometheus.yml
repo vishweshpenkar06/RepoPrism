@@ -1,6 +1,11 @@
 global:
+  # Alerting rules committed with the repo.
+  # rule_files are relative to this file's working directory in the container.
   scrape_interval: 15s
   evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
 
 scrape_configs:
   - job_name: repoprism-compose
