@@ -1,6 +1,7 @@
 package com.vishwesh.repoprism.api;
 
 import com.vishwesh.repoprism.api.dto.JobResponse;
+import com.vishwesh.repoprism.api.dto.RepoPageResponse;
 import com.vishwesh.repoprism.api.dto.RepositoryResponse;
 import com.vishwesh.repoprism.ingest.GithubUrl;
 import com.vishwesh.repoprism.ingest.IngestionJobRunner;
@@ -72,8 +73,22 @@ public class RepoService {
     return toResponse(repository);
   }
 
-  public List<RepositoryResponse> list() {
-    return repositories.findAll().stream().map(this::toResponse).toList();
+  public RepoPageResponse listPage(int page, int size) {
+    int safePage = Math.max(1, page);
+    int safeSize = Math.min(100, Math.max(1, size));
+    long total = repositories.count();
+    List<RepositoryResponse> items =
+        repositories.findPage((safePage - 1) * safeSize, safeSize).stream()
+            .map(this::toResponse)
+            .toList();
+    return new RepoPageResponse(items, total, safePage, safeSize);
+  }
+
+  public void delete(long repositoryId) {
+    repositories
+        .findById(repositoryId)
+        .orElseThrow(() -> new RepositoryNotFoundException(repositoryId));
+    repositories.delete(repositoryId);
   }
 
   private void start(long repositoryId, long jobId) {

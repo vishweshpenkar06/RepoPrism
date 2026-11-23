@@ -42,6 +42,17 @@ public class RepositoryStore {
     return jdbc.sql(SELECT + " ORDER BY id").query(this::map).list();
   }
 
+  public List<RepositoryRow> findPage(int offset, int limit) {
+    return jdbc.sql(SELECT + " ORDER BY id LIMIT ? OFFSET ?")
+        .params(limit, offset)
+        .query(this::map)
+        .list();
+  }
+
+  public long count() {
+    return jdbc.sql("SELECT count(*) FROM repository").query(Long.class).single();
+  }
+
   public void updateStatus(long id, String status) {
     jdbc.sql("UPDATE repository SET status = ? WHERE id = ?").params(status, id).update();
   }

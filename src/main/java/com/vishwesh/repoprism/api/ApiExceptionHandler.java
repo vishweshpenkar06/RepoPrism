@@ -1,10 +1,12 @@
 package com.vishwesh.repoprism.api;
 
+import com.vishwesh.repoprism.answer.AskTimeoutException;
 import com.vishwesh.repoprism.answer.InvalidQuestionException;
 import com.vishwesh.repoprism.answer.LlmException;
 import com.vishwesh.repoprism.ingest.InvalidRepositoryUrlException;
 import com.vishwesh.repoprism.retrieve.InvalidSearchQueryException;
 import com.vishwesh.repoprism.retrieve.RetrievalException;
+import com.vishwesh.repoprism.security.ApiKeyNotFoundException;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -55,6 +57,16 @@ public class ApiExceptionHandler {
   @ExceptionHandler(RetrievalException.class)
   ProblemDetail retrieval(RetrievalException exception) {
     return problem(HttpStatus.SERVICE_UNAVAILABLE, "Retrieval failed", exception.getMessage());
+  }
+
+  @ExceptionHandler(ApiKeyNotFoundException.class)
+  ProblemDetail keyNotFound(ApiKeyNotFoundException exception) {
+    return problem(HttpStatus.NOT_FOUND, "API key not found", exception.getMessage());
+  }
+
+  @ExceptionHandler(AskTimeoutException.class)
+  ProblemDetail askTimeout(AskTimeoutException exception) {
+    return problem(HttpStatus.GATEWAY_TIMEOUT, "Answer deadline exceeded", exception.getMessage());
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)

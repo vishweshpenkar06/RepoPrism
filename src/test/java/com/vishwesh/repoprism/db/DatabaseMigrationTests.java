@@ -67,6 +67,20 @@ class DatabaseMigrationTests {
   }
 
   @Test
+  void apiKeysHaveARole() {
+    String defaultValue =
+        jdbcClient
+            .sql(
+                """
+                SELECT column_default FROM information_schema.columns
+                WHERE table_name = 'api_key' AND column_name = 'role'
+                """)
+            .query(String.class)
+            .single();
+    assertThat(defaultValue).contains("ADMIN");
+  }
+
+  @Test
   void hnswIndexExists() {
     Boolean exists =
         jdbcClient

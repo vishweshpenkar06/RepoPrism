@@ -25,8 +25,10 @@ public class ApiKeyBootstrap implements ApplicationRunner {
   public void run(ApplicationArguments args) {
     String raw = properties.bootstrapApiKey();
     if (raw != null && !raw.isBlank()) {
-      apiKeyService.bootstrap(raw, "bootstrap");
-      log.info("Bootstrapped API key from configuration (only its SHA-256 hash is stored)");
+      apiKeyService.bootstrap(raw, "bootstrap", ApiKeyRole.from(properties.bootstrapApiKeyRole()));
+      log.info(
+          "Bootstrapped {} API key from configuration (only its SHA-256 hash is stored)",
+          ApiKeyRole.from(properties.bootstrapApiKeyRole()));
     }
   }
 }

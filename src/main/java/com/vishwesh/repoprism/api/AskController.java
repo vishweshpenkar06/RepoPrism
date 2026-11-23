@@ -3,6 +3,7 @@ package com.vishwesh.repoprism.api;
 import com.vishwesh.repoprism.answer.AskService;
 import com.vishwesh.repoprism.api.dto.AskRequest;
 import com.vishwesh.repoprism.api.dto.AskResponse;
+import com.vishwesh.repoprism.config.RepoPrismProperties;
 import jakarta.annotation.PreDestroy;
 import jakarta.validation.Valid;
 import java.io.IOException;
@@ -26,10 +27,12 @@ public class AskController {
   private static final long SSE_TIMEOUT_MILLIS = 60_000;
 
   private final AskService askService;
+  private final RepoPrismProperties properties;
   private final ExecutorService streamExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
-  public AskController(AskService askService) {
+  public AskController(AskService askService, RepoPrismProperties properties) {
     this.askService = askService;
+    this.properties = properties;
   }
 
   @PostMapping("/{id}/ask")
@@ -42,7 +45,8 @@ public class AskController {
       @PathVariable long id,
       @RequestParam(name = "question", required = false) String question,
       @RequestParam(name = "topK", defaultValue = "6") Integer topK) {
-    SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MILLIS);
+    long timeout = Math.min(SSE_TIMEOUT_MILLIS, properties.ask().timeout().toMillis());
+    SseEmitter emitter = new SseEmitter(timeout);
     streamExecutor.submit(() -> {
       try {
         askService.stream(

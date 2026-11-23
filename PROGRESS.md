@@ -224,6 +224,19 @@ agent-written under the owner's delegation (ADR-0016). Review before quoting as 
   and published the GitHub release. CI builds the RepoPrism image on `master`/tags.
 - 188 tests green.
 
+## v0.2.0 — M1: key roles, admin API, deadlines, repo lifecycle (complete)
+
+- API keys now carry a role (`ADMIN` default, `READ_ONLY`). A read-only key can list/search/ask and
+  use MCP, but cannot create/delete/reindex repositories or manage keys; the filter returns 403.
+- `POST/GET /api/v1/admin/keys` + `POST /api/v1/admin/keys/{id}/revoke`: raw key returned once,
+  SHA-256 stored, admin-only, revocation immediate with cache TTL 0 or within TTL otherwise.
+- `repoprism.ask.timeout` is now enforced end-to-end for `POST /ask`; timeouts return 504. SSE emitter
+  timeout follows the same budget.
+- `DELETE /api/v1/repos/{id}` (204, cascades documents/chunks/jobs) and paginated
+  `GET /api/v1/repos?page&size` with `{items,total,page,size}`.
+- Migration V3 adds `api_key.role`; tests cover roles, admin CRUD, revocation, pagination, delete
+  cascade and the ask deadline. 188 + new tests green.
+
 **Known issues:**
 - Issue ingestion is capped at 300 by design.
 - Vector search always returns nearest neighbours, so a query with no lexical match still returns

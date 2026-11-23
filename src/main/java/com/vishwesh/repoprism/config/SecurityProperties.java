@@ -8,4 +8,5 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record SecurityProperties(
     @DefaultValue("true") boolean apiKeyRequired,
     @DefaultValue("") String bootstrapApiKey,
+    @DefaultValue("ADMIN") String bootstrapApiKeyRole,
     @DefaultValue("60s") Duration apiKeyCacheTtl) {}

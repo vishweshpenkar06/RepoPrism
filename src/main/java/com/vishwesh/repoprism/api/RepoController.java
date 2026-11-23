@@ -2,16 +2,18 @@ package com.vishwesh.repoprism.api;
 
 import com.vishwesh.repoprism.api.dto.CreateRepoRequest;
 import com.vishwesh.repoprism.api.dto.CreateRepoResponse;
+import com.vishwesh.repoprism.api.dto.RepoPageResponse;
 import com.vishwesh.repoprism.api.dto.RepositoryResponse;
 import jakarta.validation.Valid;
 import java.net.URI;
-import java.util.List;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -33,13 +35,21 @@ public class RepoController {
   }
 
   @GetMapping
-  public List<RepositoryResponse> list() {
-    return repoService.list();
+  public RepoPageResponse list(
+      @RequestParam(name = "page", defaultValue = "1") int page,
+      @RequestParam(name = "size", defaultValue = "50") int size) {
+    return repoService.listPage(page, size);
   }
 
   @GetMapping("/{id}")
   public RepositoryResponse get(@PathVariable long id) {
     return repoService.find(id);
+  }
+
+  @DeleteMapping("/{id}")
+  public ResponseEntity<Void> delete(@PathVariable long id) {
+    repoService.delete(id);
+    return ResponseEntity.noContent().build();
   }
 
   @PostMapping("/{id}/reindex")

@@ -1,5 +1,7 @@
 package com.vishwesh.repoprism.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -7,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.vishwesh.repoprism.TestcontainersConfiguration;
 import com.vishwesh.repoprism.ingest.DocumentKind;
+import com.vishwesh.repoprism.ingest.store.RepositoryStore;
 import com.vishwesh.repoprism.support.FakeGitHubClient;
 import com.vishwesh.repoprism.support.TestFakes;
 import java.time.Duration;
@@ -34,6 +37,7 @@ class RepoControllerTests {
   @Autowired private MockMvc mvc;
   @Autowired private FakeGitHubClient github;
   @Autowired private JdbcClient jdbc;
+  @Autowired private RepositoryStore repositories;
 
   @BeforeEach
   void reset() {
@@ -89,7 +93,7 @@ class RepoControllerTests {
 
     mvc.perform(get("/api/v1/repos"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$[0].slug").value("acme/demo"));
+        .andExpect(jsonPath("$.items[0].slug").value("acme/demo"));
   }
 
   @Test
@@ -131,6 +135,33 @@ class RepoControllerTests {
             mvc.perform(get("/api/v1/repos/1"))
                 .andExpect(jsonPath("$.latestJob.id").value(2))
                 .andExpect(jsonPath("$.latestJob.status").value("SUCCEEDED")));
+  }
+
+  @Test
+  void paginatesRepositories() throws Exception {
+    repositories.insert("acme", "one");
+    repositories.insert("acme", "two");
+
+    mvc.perform(get("/api/v1/repos").param("page", "1").param("size", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.total").value(2))
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.page").value(1));
+
+    mvc.perform(get("/api/v1/repos").param("page", "2").param("size", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items.length()").value(1));
+  }
+
+  @Test
+  void deletesRepositoryAndCascades() throws Exception {
+    long id = repositories.insert("acme", "demo");
+
+    mvc.perform(delete("/api/v1/repos/" + id)).andExpect(status().isNoContent());
+
+    mvc.perform(get("/api/v1/repos/" + id)).andExpect(status().isNotFound());
+    assertThat(repositories.findById(id)).isEmpty();
+    assertThat(jdbc.sql("SELECT count(*) FROM document").query(Long.class).single()).isZero();
   }
 
   @Test

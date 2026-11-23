@@ -119,6 +119,7 @@ repoprism:
   security:
     api-key-required: ${REPOPRISM_API_KEY_REQUIRED:true}
     bootstrap-api-key: ${REPOPRISM_API_KEY:}
+    bootstrap-api-key-role: ${REPOPRISM_BOOTSTRAP_API_KEY_ROLE:ADMIN}
     api-key-cache-ttl: ${REPOPRISM_API_KEY_CACHE_TTL:60s}
   rate-limit:
     enabled: ${RATE_LIMIT_ENABLED:true}

@@ -23,6 +23,7 @@ public class ApiKeyFilter extends OncePerRequestFilter {
 
   public static final String HEADER = "X-API-Key";
   public static final String API_KEY_ID_ATTRIBUTE = "repoprism.apiKeyId";
+  public static final String API_KEY_ROLE_ATTRIBUTE = "repoprism.apiKeyRole";
 
   private final ApiKeyService apiKeyService;
   private final SecurityProperties properties;
@@ -51,8 +52,8 @@ public class ApiKeyFilter extends OncePerRequestFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
       throws ServletException, IOException {
-    Optional<Long> keyId = apiKeyService.authenticate(request.getHeader(HEADER));
-    if (keyId.isEmpty()) {
+    Optional<ApiKeyService.KeyInfo> keyInfo = apiKeyService.authenticate(request.getHeader(HEADER));
+    if (keyInfo.isEmpty()) {
       response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
       response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
       Map<String, Object> problem = new LinkedHashMap<>();
@@ -64,7 +65,8 @@ public class ApiKeyFilter extends OncePerRequestFilter {
       response.getWriter().write(objectMapper.writeValueAsString(problem));
       return;
     }
-    request.setAttribute(API_KEY_ID_ATTRIBUTE, keyId.get());
+    request.setAttribute(API_KEY_ID_ATTRIBUTE, keyInfo.get().id());
+    request.setAttribute(API_KEY_ROLE_ATTRIBUTE, keyInfo.get().role());
     filterChain.doFilter(request, response);
   }
 }

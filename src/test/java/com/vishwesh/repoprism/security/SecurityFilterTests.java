@@ -2,6 +2,7 @@ package com.vishwesh.repoprism.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -17,8 +18,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(
     properties = {
@@ -35,11 +39,13 @@ class SecurityFilterTests {
 
   @Autowired private MockMvc mvc;
   @Autowired private JdbcClient jdbc;
+  @Autowired private JsonMapper jsonMapper;
 
   @BeforeEach
   void reset() {
     jdbc.sql("TRUNCATE TABLE repository, ingestion_job RESTART IDENTITY CASCADE").update();
     jdbc.sql("UPDATE api_key SET revoked = false").update();
+    jdbc.sql("DELETE FROM api_key WHERE label <> 'bootstrap'").update();
   }
 
   @Test
@@ -75,6 +81,67 @@ class SecurityFilterTests {
   }
 
   @Test
+  void readOnlyKeyCannotMutateRepositoriesOrManageKeys() throws Exception {
+    String readOnly = createKey("read-only-test", "READ_ONLY");
+
+    mvc.perform(get("/api/v1/repos").header(ApiKeyFilter.HEADER, readOnly))
+        .andExpect(status().isOk());
+
+    mvc.perform(
+            post("/api/v1/repos")
+                .header(ApiKeyFilter.HEADER, readOnly)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"url\":\"https://github.com/acme/demo\"}"))
+        .andExpect(status().isForbidden());
+
+    mvc.perform(get("/api/v1/admin/keys").header(ApiKeyFilter.HEADER, readOnly))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void adminCanCreateListAndRevokeKeys() throws Exception {
+    String admin = createKey("admin-test", "ADMIN");
+
+    JsonNode list =
+        jsonMapper.readTree(
+            mvc.perform(get("/api/v1/admin/keys").header(ApiKeyFilter.HEADER, admin))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    assertThat(list.size()).isGreaterThanOrEqualTo(2);
+
+    JsonNode created =
+        jsonMapper.readTree(
+            mvc.perform(
+                    post("/api/v1/admin/keys")
+                        .header(ApiKeyFilter.HEADER, admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"label\":\"revoke-me\",\"role\":\"READ_ONLY\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.key").isString())
+                .andReturn()
+                .getResponse()
+                .getContentAsString());
+    long id = created.path("id").asLong();
+    String rawKey = created.path("key").asText();
+
+    mvc.perform(post("/api/v1/admin/keys/" + id + "/revoke").header(ApiKeyFilter.HEADER, admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.revoked").value(true));
+
+    mvc.perform(get("/api/v1/repos").header(ApiKeyFilter.HEADER, rawKey))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void revokingUnknownKeyReturnsNotFound() throws Exception {
+    mvc.perform(
+            post("/api/v1/admin/keys/999/revoke").header(ApiKeyFilter.HEADER, "test-secret-key"))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
   void exposesPrometheusMetricsWithoutApiKey() throws Exception {
     mvc.perform(get("/actuator/prometheus"))
         .andExpect(status().isOk())
@@ -91,6 +158,20 @@ class SecurityFilterTests {
 
     assertThat(stored).isNotEqualTo("test-secret-key").hasSize(64);
     assertThat(stored).isEqualTo(ApiKeyService.hash("test-secret-key"));
+  }
+
+  private String createKey(String label, String role) throws Exception {
+    String body =
+        mvc.perform(
+                post("/api/v1/admin/keys")
+                    .header(ApiKeyFilter.HEADER, "test-secret-key")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"label\":\"" + label + "\",\"role\":\"" + role + "\"}"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    return jsonMapper.readTree(body).path("key").asText();
   }
 
   @Test

@@ -7,9 +7,15 @@ import com.vishwesh.repoprism.ingest.store.RepositoryStore;
 import com.vishwesh.repoprism.observability.RepoPrismMetrics;
 import com.vishwesh.repoprism.retrieve.FusedHit;
 import com.vishwesh.repoprism.retrieve.Retriever;
+import jakarta.annotation.PreDestroy;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -34,6 +40,7 @@ public class AskService {
   private final QueryLogStore queryLog;
   private final RepoPrismProperties properties;
   private final RepoPrismMetrics metrics;
+  private final ExecutorService deadlineExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
   public AskService(
       RepositoryStore repositories,
@@ -59,6 +66,28 @@ public class AskService {
   }
 
   public AnswerResult ask(long repositoryId, String question, Integer requestedTopK) {
+    Future<AnswerResult> future =
+        deadlineExecutor.submit(() -> askInternal(repositoryId, question, requestedTopK));
+    try {
+      return future.get(properties.ask().timeout().toMillis(), TimeUnit.MILLISECONDS);
+    } catch (TimeoutException e) {
+      future.cancel(true);
+      throw new AskTimeoutException(
+          "Answer deadline of " + properties.ask().timeout() + " exceeded");
+    } catch (InterruptedException e) {
+      future.cancel(true);
+      Thread.currentThread().interrupt();
+      throw new AskTimeoutException("Interrupted while waiting for the answer");
+    } catch (ExecutionException e) {
+      Throwable cause = e.getCause();
+      if (cause instanceof RuntimeException runtime) {
+        throw runtime;
+      }
+      throw new IllegalStateException(cause);
+    }
+  }
+
+  private AnswerResult askInternal(long repositoryId, String question, Integer requestedTopK) {
     long started = System.nanoTime();
     RepositoryRow repository = repository(repositoryId);
     String normalized = validate(question);
@@ -156,6 +185,11 @@ public class AskService {
     onComplete.accept(
         new AnswerResult(
             verified.answer(), verified.citations(), verified.refused(), latency, false));
+  }
+
+  @PreDestroy
+  void shutdown() {
+    deadlineExecutor.shutdownNow();
   }
 
   private RepositoryRow repository(long repositoryId) {
