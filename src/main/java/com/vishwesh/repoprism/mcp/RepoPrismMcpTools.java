@@ -86,10 +86,15 @@ public class RepoPrismMcpTools {
       @McpToolParam(description = "Natural-language or keyword query", required = true)
           String query,
       @McpToolParam(description = "Maximum results, 1..12 (optional, default 6)", required = false)
-          Integer limit) {
+          Integer limit,
+      @McpToolParam(description = "Optional kind: README, DOC, ISSUE, DISCUSSION", required = false)
+          String kind,
+      @McpToolParam(description = "Optional path prefix, e.g. docs/", required = false)
+          String pathPrefix) {
     RepositoryRow repository = repository(repo);
     int clamped = limit == null ? 6 : Math.max(1, Math.min(12, limit));
-    List<SearchResult> results = searchService.search(repository.id(), query, clamped);
+    List<SearchResult> results =
+        searchService.search(repository.id(), query, clamped, kind, pathPrefix);
     List<Map<String, Object>> output = new ArrayList<>(results.size());
     for (SearchResult result : results) {
       Map<String, Object> entry = new LinkedHashMap<>();
@@ -101,6 +106,38 @@ public class RepoPrismMcpTools {
       entry.put("score", result.score());
       entry.put("vectorRank", result.vectorRank());
       entry.put("keywordRank", result.keywordRank());
+      output.add(entry);
+    }
+    return output;
+  }
+
+  @McpTool(
+      name = "search_all_docs",
+      description =
+          """
+          Hybrid search across all indexed repositories. Use when the user has not chosen a repo or
+          wants to compare documentation across projects. Returns ranked snippets with repo URLs.
+          Inputs: query, limit 1..12 (optional), kind (optional), pathPrefix (optional).
+          Example: {"query":"rate limiting","limit":5}
+          """)
+  public List<Map<String, Object>> searchAllDocs(
+      @McpToolParam(description = "Natural-language or keyword query", required = true)
+          String query,
+      @McpToolParam(description = "Maximum results, 1..12 (optional, default 6)", required = false)
+          Integer limit,
+      @McpToolParam(description = "Optional kind: README, DOC, ISSUE, DISCUSSION", required = false)
+          String kind,
+      @McpToolParam(description = "Optional path prefix", required = false) String pathPrefix) {
+    int clamped = limit == null ? 6 : Math.max(1, Math.min(12, limit));
+    List<SearchResult> results = searchService.searchGlobal(query, clamped, kind, pathPrefix);
+    List<Map<String, Object>> output = new ArrayList<>(results.size());
+    for (SearchResult result : results) {
+      Map<String, Object> entry = new LinkedHashMap<>();
+      entry.put("title", result.title());
+      entry.put("url", result.url());
+      entry.put("path", result.pathOrRef());
+      entry.put("snippet", untrusted(result.snippet()));
+      entry.put("score", result.score());
       output.add(entry);
     }
     return output;
@@ -127,6 +164,7 @@ public class RepoPrismMcpTools {
     Map<String, Object> output = new LinkedHashMap<>();
     output.put("answer", result.answer());
     output.put("refused", result.refused());
+    output.put("refusalReason", result.reason().name());
     output.put("cached", result.cached());
     output.put("latencyMs", result.latencyMs());
     List<Map<String, Object>> citations = new ArrayList<>(result.citations().size());

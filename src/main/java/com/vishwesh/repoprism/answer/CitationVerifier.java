@@ -20,14 +20,17 @@ public class CitationVerifier {
 
   public VerifiedAnswer verify(ParsedAnswer parsed, List<FusedHit> hits) {
     if (hits == null || hits.isEmpty()) {
-      return refusal();
+      return refusal(RefusalReason.NO_EVIDENCE);
     }
     if (parsed.refused()) {
       return new VerifiedAnswer(
-          parsed.answer().isBlank() ? REFUSAL_ANSWER : parsed.answer(), List.of(), true);
+          parsed.answer().isBlank() ? REFUSAL_ANSWER : parsed.answer(),
+          List.of(),
+          true,
+          RefusalReason.MODEL_REFUSED);
     }
     if (parsed.answer().contains(PromptBuilder.SYSTEM_SENTINEL)) {
-      return refusal();
+      return refusal(RefusalReason.SYSTEM_PROMPT_LEAK);
     }
 
     int max = hits.size();
@@ -53,11 +56,11 @@ public class CitationVerifier {
     String answer = cleaned.toString().replaceAll("[ \\t]{2,}", " ").strip();
 
     if (answer.isBlank() || valid.isEmpty()) {
-      return refusal();
+      return refusal(RefusalReason.NO_VALID_CITATIONS);
     }
     List<Citation> citations =
         valid.stream().map(index -> toCitation(index, hits.get(index - 1))).toList();
-    return new VerifiedAnswer(answer, citations, false);
+    return new VerifiedAnswer(answer, citations, false, RefusalReason.NONE);
   }
 
   public VerifiedAnswer verifyStreaming(String answer, List<FusedHit> hits) {
@@ -65,7 +68,11 @@ public class CitationVerifier {
   }
 
   public VerifiedAnswer refusal() {
-    return new VerifiedAnswer(REFUSAL_ANSWER, List.of(), true);
+    return refusal(RefusalReason.NO_EVIDENCE);
+  }
+
+  public VerifiedAnswer refusal(RefusalReason reason) {
+    return new VerifiedAnswer(REFUSAL_ANSWER, List.of(), true, reason);
   }
 
   private Citation toCitation(int index, FusedHit hit) {

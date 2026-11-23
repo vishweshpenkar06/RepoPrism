@@ -1,5 +1,7 @@
 package com.vishwesh.repoprism.api;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -74,6 +76,38 @@ class SearchControllerTests {
   }
 
   @Test
+  void filtersByKindAndPathPrefix() throws Exception {
+    seed(1L, "issue-1", DocumentKind.ISSUE, "Issue", "docker compose issue");
+
+    mvc.perform(get("/api/v1/repos/1/search").param("q", "docker compose").param("kind", "ISSUE"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].kind").value("ISSUE"))
+        .andExpect(jsonPath("$[0].pathOrRef").value("issue-1"));
+
+    mvc.perform(
+            get("/api/v1/repos/1/search").param("q", "docker compose").param("pathPrefix", "docs/"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].pathOrRef").value("docs/docker.md"));
+  }
+
+  @Test
+  void searchAcrossAllRepositories() throws Exception {
+    long second = repositories.insert("other", "project");
+    seed(second, "docs/global.md", DocumentKind.DOC, "Global", "docker compose global");
+
+    mvc.perform(get("/api/v1/search").param("q", "docker compose"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[*].url", hasItem(containsString("docs/global.md"))));
+  }
+
+  @Test
+  void rejectsUnknownKind() throws Exception {
+    mvc.perform(get("/api/v1/repos/1/search").param("q", "docker").param("kind", "BANANA"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.title").value("Invalid search query"));
+  }
+
+  @Test
   void returnsEmptyListForRepositoryWithoutChunks() throws Exception {
     repositories.insert("empty", "repo");
 
@@ -106,11 +140,15 @@ class SearchControllerTests {
   }
 
   private void seed(long repoId, String path, String title, String content) {
+    seed(repoId, path, DocumentKind.DOC, title, content);
+  }
+
+  private void seed(long repoId, String path, DocumentKind kind, String title, String content) {
     long documentId =
         documents.upsert(
             repoId,
             new DocumentSource(
-                DocumentKind.DOC,
+                kind,
                 path,
                 "https://github.com/acme/demo/blob/main/" + path,
                 title,

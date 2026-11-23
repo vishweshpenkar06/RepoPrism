@@ -73,6 +73,21 @@ public class RepoPrismMetrics {
     llmErrors.increment();
   }
 
+  public void recordLlmTokens(int promptTokens, int completionTokens) {
+    if (promptTokens > 0) {
+      Counter.builder("repoprism.llm.tokens")
+          .tag("type", "prompt")
+          .register(registry)
+          .increment(promptTokens);
+    }
+    if (completionTokens > 0) {
+      Counter.builder("repoprism.llm.tokens")
+          .tag("type", "completion")
+          .register(registry)
+          .increment(completionTokens);
+    }
+  }
+
   public void recordEmbedding(Duration latency, boolean cached) {
     Timer.builder("repoprism.embedding.latency")
         .tag("cached", Boolean.toString(cached))

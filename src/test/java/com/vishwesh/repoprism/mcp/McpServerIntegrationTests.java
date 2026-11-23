@@ -97,7 +97,8 @@ class McpServerIntegrationTests {
 
     assertThat(tools.tools())
         .extracting(McpSchema.Tool::name)
-        .containsExactlyInAnyOrder("list_repositories", "search_docs", "ask_repo", "get_document");
+        .containsExactlyInAnyOrder(
+            "list_repositories", "search_docs", "search_all_docs", "ask_repo", "get_document");
     assertThat(tools.tools()).allSatisfy(tool -> assertThat(tool.description()).isNotBlank());
   }
 
@@ -117,6 +118,13 @@ class McpServerIntegrationTests {
         .contains("docs/docker.md")
         .contains(RepoPrismMcpTools.UNTRUSTED_BEGIN)
         .contains("docker compose");
+  }
+
+  @Test
+  void searchesAcrossRepositories() {
+    String text = call("search_all_docs", Map.of("query", "docker compose", "limit", 3));
+
+    assertThat(text).contains("docs/docker.md").contains("acme/demo");
   }
 
   @Test

@@ -1,6 +1,7 @@
 package com.vishwesh.repoprism.answer;
 
 import com.vishwesh.repoprism.config.RepoPrismProperties;
+import com.vishwesh.repoprism.observability.RepoPrismMetrics;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -37,12 +38,15 @@ public class OpenAiCompatibleLlmGateway implements LlmGateway {
 
   private final RepoPrismProperties.Llm config;
   private final JsonMapper objectMapper;
+  private final RepoPrismMetrics metrics;
   private final HttpClient httpClient;
   private final URI completionsUri;
 
-  public OpenAiCompatibleLlmGateway(RepoPrismProperties properties, JsonMapper objectMapper) {
+  public OpenAiCompatibleLlmGateway(
+      RepoPrismProperties properties, JsonMapper objectMapper, RepoPrismMetrics metrics) {
     this.config = properties.llm();
     this.objectMapper = objectMapper;
+    this.metrics = metrics;
     String baseUrl =
         config.baseUrl().endsWith("/")
             ? config.baseUrl().substring(0, config.baseUrl().length() - 1)
@@ -59,6 +63,7 @@ public class OpenAiCompatibleLlmGateway implements LlmGateway {
   public String complete(LlmRequest request) {
     HttpResponse<String> response = send(request, HttpResponse.BodyHandlers.ofString(), false);
     JsonNode json = parse(response.body(), "completion response");
+    recordUsage(json.path("usage"));
     String content = json.path("choices").path(0).path("message").path("content").asText(null);
     if (content == null || content.isBlank()) {
       throw new LlmException("LLM returned an empty completion");
@@ -173,6 +178,13 @@ public class OpenAiCompatibleLlmGateway implements LlmGateway {
       return objectMapper.writeValueAsString(body);
     } catch (RuntimeException e) {
       throw new LlmException("Cannot serialize LLM request", e);
+    }
+  }
+
+  private void recordUsage(JsonNode usage) {
+    if (usage != null && usage.isObject()) {
+      metrics.recordLlmTokens(
+          usage.path("prompt_tokens").asInt(0), usage.path("completion_tokens").asInt(0));
     }
   }
 

@@ -114,6 +114,25 @@ class RankFusionContractTests {
   }
 
   @Test
+  void weightsCanFavourOneRetriever() {
+    ScoredChunk a = chunk(1);
+    ScoredChunk b = chunk(2);
+
+    List<FusedHit> vectorOnly = fusion.fuse(List.of(a, b), List.of(), 10, 1.0, 0.0);
+    List<FusedHit> keywordOnly = fusion.fuse(List.of(), List.of(b, a), 10, 0.0, 1.0);
+
+    assertThat(vectorOnly.getFirst().chunk().chunkId()).isEqualTo(1L);
+    assertThat(keywordOnly.getFirst().chunk().chunkId()).isEqualTo(2L);
+  }
+
+  @Test
+  void weightedScoresFollowTheWeights() {
+    ScoredChunk a = chunk(1);
+    List<FusedHit> hits = fusion.fuse(List.of(a), List.of(a), 10, 0.5, 0.25);
+    assertThat(hits.getFirst().fusedScore()).isCloseTo(0.75 / 61.0, within(EPSILON));
+  }
+
+  @Test
   void doesNotMutateInputs() {
     List<ScoredChunk> vector = new ArrayList<>(List.of(chunk(2), chunk(1)));
     List<ScoredChunk> keyword = new ArrayList<>(List.of(chunk(1)));

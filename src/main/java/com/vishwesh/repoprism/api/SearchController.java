@@ -23,7 +23,9 @@ public class SearchController {
   public List<SearchResult> search(
       @PathVariable long id,
       @RequestParam(name = "q", required = false) String query,
-      @RequestParam(name = "k", defaultValue = "6") int limit) {
-    return searchService.search(id, query, limit);
+      @RequestParam(name = "k", defaultValue = "6") int limit,
+      @RequestParam(name = "kind", required = false) String kind,
+      @RequestParam(name = "pathPrefix", required = false) String pathPrefix) {
+    return searchService.search(id, query, limit, kind, pathPrefix);
   }
 }

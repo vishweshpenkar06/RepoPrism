@@ -7,6 +7,7 @@ public record AskResponse(
     String answer,
     List<CitationResponse> citations,
     boolean refused,
+    String refusalReason,
     long latencyMs,
     boolean cached) {
 
@@ -15,6 +16,7 @@ public record AskResponse(
         result.answer(),
         result.citations().stream().map(CitationResponse::from).toList(),
         result.refused(),
+        result.reason().name(),
         result.latencyMs(),
         result.cached());
   }

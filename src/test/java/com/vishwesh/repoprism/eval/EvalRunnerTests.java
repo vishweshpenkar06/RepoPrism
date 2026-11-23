@@ -23,6 +23,7 @@ import com.vishwesh.repoprism.ingest.store.ChunkStore;
 import com.vishwesh.repoprism.ingest.store.DocumentStore;
 import com.vishwesh.repoprism.ingest.store.JobStore;
 import com.vishwesh.repoprism.ingest.store.RepositoryStore;
+import com.vishwesh.repoprism.observability.RepoPrismMetrics;
 import com.vishwesh.repoprism.retrieve.FusedHit;
 import com.vishwesh.repoprism.retrieve.KeywordSearch;
 import com.vishwesh.repoprism.retrieve.Retriever;
@@ -88,6 +89,7 @@ class EvalRunnerTests {
   @Autowired private LlmGateway llmGateway;
   @Autowired private RepoPrismProperties properties;
   @Autowired private JsonMapper jsonMapper;
+  @Autowired private RepoPrismMetrics metrics;
 
   @Test
   void runsEvaluation() throws IOException {
@@ -189,7 +191,7 @@ class EvalRunnerTests {
                 base.jsonMode(),
                 base.fakeLatency()),
             properties.cache());
-    return new OpenAiCompatibleLlmGateway(judgeProperties, jsonMapper);
+    return new OpenAiCompatibleLlmGateway(judgeProperties, jsonMapper, metrics);
   }
 
   private static long answerDelayMillis(boolean fakeMode) {

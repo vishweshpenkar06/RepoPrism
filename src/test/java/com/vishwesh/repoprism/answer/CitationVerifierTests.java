@@ -22,6 +22,7 @@ class CitationVerifierTests {
     assertThat(verified.refused()).isFalse();
     assertThat(verified.answer()).isEqualTo("Install with docker [1]. Also see .");
     assertThat(verified.citations()).extracting(Citation::index).containsExactly(1);
+    assertThat(verified.reason()).isEqualTo(RefusalReason.NONE);
   }
 
   @Test
@@ -41,6 +42,7 @@ class CitationVerifierTests {
     assertThat(verified.refused()).isTrue();
     assertThat(verified.answer()).isEqualTo(CitationVerifier.REFUSAL_ANSWER);
     assertThat(verified.citations()).isEmpty();
+    assertThat(verified.reason()).isEqualTo(RefusalReason.NO_VALID_CITATIONS);
   }
 
   @Test
@@ -56,6 +58,7 @@ class CitationVerifierTests {
         verifier.verify(new ParsedAnswer("Not enough information.", List.of(), true), hits(2));
     assertThat(verified.refused()).isTrue();
     assertThat(verified.answer()).isEqualTo("Not enough information.");
+    assertThat(verified.reason()).isEqualTo(RefusalReason.MODEL_REFUSED);
   }
 
   @Test
@@ -68,6 +71,7 @@ class CitationVerifierTests {
 
     assertThat(verified.refused()).isTrue();
     assertThat(verified.answer()).isEqualTo(CitationVerifier.REFUSAL_ANSWER);
+    assertThat(verified.reason()).isEqualTo(RefusalReason.SYSTEM_PROMPT_LEAK);
   }
 
   @Test

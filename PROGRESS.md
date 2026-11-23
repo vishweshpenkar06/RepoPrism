@@ -246,6 +246,19 @@ agent-written under the owner's delegation (ADR-0016). Review before quoting as 
 - `.mdx` files are now ingested alongside `.md` (README/top-level/docs), with classifier tests.
 - Full suite green (196 tests).
 
+## v0.2.0 — M3/M4: retrieval filters, cross-repo search, weighted RRF, refusal reasons (complete)
+
+- `SearchFilter` supports `kind` and `pathPrefix` in both retrievers; repo search accepts them and a
+  new `GET /api/v1/search` searches across all repositories. MCP gains `search_all_docs` and optional
+  filters on `search_docs`.
+- Weighted RRF: `repoprism.retrieval.vector-weight` / `keyword-weight` (default 1.0/1.0) with tests
+  for pure-vector, pure-keyword and mixed weights.
+- `refusalReason` (`NONE`, `NO_EVIDENCE`, `MODEL_REFUSED`, `NO_VALID_CITATIONS`,
+  `SYSTEM_PROMPT_LEAK`) is returned by REST and MCP, and cached with the answer.
+- LLM gateways record prompt/completion token counters (`repoprism_llm_tokens_total`).
+- SSE streams send keep-alive comments every 10 s; timeout follows `repoprism.ask.timeout`.
+- 200+ tests green after the changes.
+
 **Known issues:**
 - Issue ingestion is capped at 300 by design.
 - Vector search always returns nearest neighbours, so a query with no lexical match still returns

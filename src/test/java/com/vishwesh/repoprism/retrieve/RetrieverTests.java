@@ -29,15 +29,18 @@ class RetrieverTests {
           new RankFusion(properties),
           new FakeEmbedder(),
           properties,
-          new RepoPrismMetrics(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
+          new RepoPrismMetrics(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()),
+          1.0,
+          1.0);
 
   @Test
   void fusesParallelRetrieverResults() {
     ScoredChunk vectorFirst = chunk(1);
     ScoredChunk keywordFirst = chunk(2);
-    when(vectorSearch.search(eq(1L), any(float[].class), eq(30)))
+    when(vectorSearch.search(eq(1L), any(float[].class), eq(30), any(SearchFilter.class)))
         .thenReturn(List.of(vectorFirst, keywordFirst));
-    when(keywordSearch.search(eq(1L), eq("query"), eq(30))).thenReturn(List.of(keywordFirst));
+    when(keywordSearch.search(eq(1L), eq("query"), eq(30), any(SearchFilter.class)))
+        .thenReturn(List.of(keywordFirst));
 
     List<FusedHit> hits = retriever.retrieve(1, "query", 5);
 
@@ -46,8 +49,8 @@ class RetrieverTests {
     assertThat(hits.getFirst().chunk().chunkId()).isEqualTo(2L);
     assertThat(hits.getFirst().vectorRank()).isEqualTo(2);
     assertThat(hits.getFirst().keywordRank()).isEqualTo(1);
-    verify(vectorSearch).search(eq(1L), any(float[].class), eq(30));
-    verify(keywordSearch).search(eq(1L), eq("query"), eq(30));
+    verify(vectorSearch).search(eq(1L), any(float[].class), eq(30), any(SearchFilter.class));
+    verify(keywordSearch).search(eq(1L), eq("query"), eq(30), any(SearchFilter.class));
   }
 
   @Test
@@ -60,9 +63,10 @@ class RetrieverTests {
 
   @Test
   void propagatesRetrieverFailures() {
-    when(vectorSearch.search(eq(1L), any(float[].class), anyInt()))
+    when(vectorSearch.search(eq(1L), any(float[].class), anyInt(), any(SearchFilter.class)))
         .thenThrow(new IllegalStateException("vector down"));
-    when(keywordSearch.search(eq(1L), eq("query"), anyInt())).thenReturn(List.of());
+    when(keywordSearch.search(eq(1L), eq("query"), anyInt(), any(SearchFilter.class)))
+        .thenReturn(List.of());
 
     assertThatThrownBy(() -> retriever.retrieve(1, "query", 5))
         .isInstanceOf(IllegalStateException.class)

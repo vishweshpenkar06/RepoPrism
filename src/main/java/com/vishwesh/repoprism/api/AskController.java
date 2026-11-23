@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,6 +30,8 @@ public class AskController {
   private final AskService askService;
   private final RepoPrismProperties properties;
   private final ExecutorService streamExecutor = Executors.newVirtualThreadPerTaskExecutor();
+  private final ScheduledExecutorService heartbeatExecutor =
+      Executors.newSingleThreadScheduledExecutor();
 
   public AskController(AskService askService, RepoPrismProperties properties) {
     this.askService = askService;
@@ -82,5 +85,6 @@ public class AskController {
       streamExecutor.shutdownNow();
       Thread.currentThread().interrupt();
     }
+    heartbeatExecutor.shutdownNow();
   }
 }

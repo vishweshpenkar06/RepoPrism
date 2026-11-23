@@ -4,7 +4,9 @@ import com.vishwesh.repoprism.ingest.DocumentKind;
 import com.vishwesh.repoprism.ingest.store.ChunkStore;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.annotation.PreDestroy;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceProperties;
@@ -51,22 +53,37 @@ public class VectorSearch {
   }
 
   public List<ScoredChunk> search(long repositoryId, float[] queryEmbedding, int limit) {
+    return search(Long.valueOf(repositoryId), queryEmbedding, limit, SearchFilter.none());
+  }
+
+  public List<ScoredChunk> search(
+      Long repositoryId, float[] queryEmbedding, int limit, SearchFilter filter) {
     if (limit <= 0 || queryEmbedding == null || queryEmbedding.length == 0) {
       return List.of();
     }
     String vector = ChunkStore.toVectorLiteral(queryEmbedding);
-    return jdbc.sql(
+    StringBuilder sql =
+        new StringBuilder(
             """
             SELECT c.id AS chunk_id, c.document_id, d.kind, d.path_or_ref, d.url, d.title,
                    c.heading_path, c.content,
-                   1 - (c.embedding <=> ?::vector) AS score
+                   1 - (c.embedding <=> :vector::vector) AS score
             FROM chunk c
             JOIN document d ON d.id = c.document_id
-            WHERE c.repository_id = ?
-            ORDER BY c.embedding <=> ?::vector
-            LIMIT ?
-            """)
-        .params(vector, repositoryId, vector, limit)
+            WHERE 1 = 1
+            """);
+    Map<String, Object> params = new HashMap<>();
+    params.put("vector", vector);
+    params.put("limit", limit);
+    if (repositoryId != null) {
+      sql.append(" AND c.repository_id = :repositoryId");
+      params.put("repositoryId", repositoryId);
+    }
+    appendFilters(sql, params, filter);
+    sql.append(" ORDER BY c.embedding <=> :vector::vector LIMIT :limit");
+
+    return jdbc.sql(sql.toString())
+        .params(params)
         .query((rs, rowNum) ->
             new ScoredChunk(
                 rs.getLong("chunk_id"),
@@ -79,5 +96,20 @@ public class VectorSearch {
                 rs.getString("content"),
                 rs.getDouble("score")))
         .list();
+  }
+
+  private static void appendFilters(
+      StringBuilder sql, Map<String, Object> params, SearchFilter filter) {
+    if (filter == null) {
+      return;
+    }
+    if (filter.kind() != null) {
+      sql.append(" AND d.kind = :kind");
+      params.put("kind", filter.kind().name());
+    }
+    if (filter.pathPrefix() != null && !filter.pathPrefix().isBlank()) {
+      sql.append(" AND d.path_or_ref LIKE :pathPrefix");
+      params.put("pathPrefix", filter.pathPrefix().strip() + "%");
+    }
   }
 }

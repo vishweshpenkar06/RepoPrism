@@ -115,7 +115,8 @@ public class AskService {
     }
 
     CachedAnswer payload =
-        new CachedAnswer(verified.answer(), verified.citations(), verified.refused());
+        new CachedAnswer(
+            verified.answer(), verified.citations(), verified.refused(), verified.reason());
     cache.put(cacheKey, payload);
     long latency = elapsedMillis(started);
     metrics.recordAsk(java.time.Duration.ofMillis(latency), false, verified.refused());
@@ -155,7 +156,8 @@ public class AskService {
       metrics.recordAsk(java.time.Duration.ofMillis(latency), false, true);
       record(repository.id(), normalized, List.of(), latency, false, true);
       onComplete.accept(
-          new AnswerResult(refusal.answer(), refusal.citations(), true, latency, false));
+          new AnswerResult(
+              refusal.answer(), refusal.citations(), true, refusal.reason(), latency, false));
       return;
     }
     metrics.cacheMiss();
@@ -177,14 +179,20 @@ public class AskService {
     metrics.recordRetrieval("llm-stream", java.time.Duration.ofNanos(System.nanoTime() - llmStart));
     VerifiedAnswer verified = citationVerifier.verifyStreaming(raw.toString(), hits);
     CachedAnswer payload =
-        new CachedAnswer(verified.answer(), verified.citations(), verified.refused());
+        new CachedAnswer(
+            verified.answer(), verified.citations(), verified.refused(), verified.reason());
     cache.put(cacheKey, payload);
     long latency = elapsedMillis(started);
     metrics.recordAsk(java.time.Duration.ofMillis(latency), false, verified.refused());
     record(repository.id(), normalized, chunkIds(hits), latency, false, verified.refused());
     onComplete.accept(
         new AnswerResult(
-            verified.answer(), verified.citations(), verified.refused(), latency, false));
+            verified.answer(),
+            verified.citations(),
+            verified.refused(),
+            verified.reason(),
+            latency,
+            false));
   }
 
   @PreDestroy
@@ -237,7 +245,8 @@ public class AskService {
   }
 
   private static AnswerResult result(CachedAnswer cached, long latency, boolean hit) {
-    return new AnswerResult(cached.answer(), cached.citations(), cached.refused(), latency, hit);
+    return new AnswerResult(
+        cached.answer(), cached.citations(), cached.refused(), cached.reason(), latency, hit);
   }
 
   private static void emitTokens(String answer, Consumer<String> onToken) {

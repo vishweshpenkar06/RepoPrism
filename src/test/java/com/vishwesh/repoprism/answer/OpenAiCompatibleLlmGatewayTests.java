@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.vishwesh.repoprism.config.RepoPrismProperties;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -201,6 +202,9 @@ class OpenAiCompatibleLlmGatewayTests {
                 jsonMode,
                 Duration.ZERO),
             new RepoPrismProperties.Cache(Duration.ofHours(1), 100, Duration.ofHours(1), 100));
-    return new OpenAiCompatibleLlmGateway(properties, JsonMapper.builder().build());
+    return new OpenAiCompatibleLlmGateway(
+        properties,
+        JsonMapper.builder().build(),
+        new com.vishwesh.repoprism.observability.RepoPrismMetrics(new SimpleMeterRegistry()));
   }
 }

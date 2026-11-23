@@ -52,6 +52,7 @@ class AskServiceTests {
     AnswerResult result = askService.ask(1, "docker compose", null);
 
     assertThat(result.refused()).isFalse();
+    assertThat(result.reason()).isEqualTo(RefusalReason.NONE);
     assertThat(result.cached()).isFalse();
     assertThat(result.answer()).contains("[1]");
     assertThat(result.citations()).hasSize(1);

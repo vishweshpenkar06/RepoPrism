@@ -11,6 +11,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /** Runs vector and keyword retrieval in parallel on virtual threads and fuses the results. */
@@ -25,6 +26,8 @@ public class Retriever {
   private final Embedder embedder;
   private final RepoPrismProperties properties;
   private final RepoPrismMetrics metrics;
+  private final double vectorWeight;
+  private final double keywordWeight;
   private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
   public Retriever(
@@ -33,16 +36,34 @@ public class Retriever {
       RankFusion rankFusion,
       Embedder embedder,
       RepoPrismProperties properties,
-      RepoPrismMetrics metrics) {
+      RepoPrismMetrics metrics,
+      @Value("${repoprism.retrieval.vector-weight:1.0}") double vectorWeight,
+      @Value("${repoprism.retrieval.keyword-weight:1.0}") double keywordWeight) {
     this.vectorSearch = vectorSearch;
     this.keywordSearch = keywordSearch;
     this.rankFusion = rankFusion;
     this.embedder = embedder;
     this.properties = properties;
     this.metrics = metrics;
+    this.vectorWeight = vectorWeight;
+    this.keywordWeight = keywordWeight;
   }
 
   public List<FusedHit> retrieve(long repositoryId, String query, int requestedLimit) {
+    return retrieve(repositoryId, query, requestedLimit, SearchFilter.none());
+  }
+
+  public List<FusedHit> retrieve(
+      long repositoryId, String query, int requestedLimit, SearchFilter filter) {
+    return retrieveInternal(repositoryId, query, requestedLimit, filter);
+  }
+
+  public List<FusedHit> retrieveGlobal(String query, int requestedLimit, SearchFilter filter) {
+    return retrieveInternal(null, query, requestedLimit, filter);
+  }
+
+  private List<FusedHit> retrieveInternal(
+      Long repositoryId, String query, int requestedLimit, SearchFilter filter) {
     int limit = clampLimit(requestedLimit);
     int candidates = Math.max(limit, properties.retrieval().candidates());
     float[] embedding = embedder.embed(query);
@@ -50,17 +71,18 @@ public class Retriever {
     Future<List<ScoredChunk>> vector =
         executor.submit(() ->
             metrics.timeRetrieval(
-                "vector", () -> vectorSearch.search(repositoryId, embedding, candidates)));
+                "vector", () -> vectorSearch.search(repositoryId, embedding, candidates, filter)));
     Future<List<ScoredChunk>> keyword =
         executor.submit(() ->
             metrics.timeRetrieval(
-                "keyword", () -> keywordSearch.search(repositoryId, query, candidates)));
+                "keyword", () -> keywordSearch.search(repositoryId, query, candidates, filter)));
 
     try {
       List<ScoredChunk> vectorResults = vector.get(STAGE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
       List<ScoredChunk> keywordResults = keyword.get(STAGE_TIMEOUT_SECONDS, TimeUnit.SECONDS);
       return metrics.timeRetrieval(
-          "fuse", () -> rankFusion.fuse(vectorResults, keywordResults, limit));
+          "fuse",
+          () -> rankFusion.fuse(vectorResults, keywordResults, limit, vectorWeight, keywordWeight));
     } catch (TimeoutException e) {
       vector.cancel(true);
       keyword.cancel(true);

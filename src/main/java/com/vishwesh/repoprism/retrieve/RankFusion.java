@@ -67,6 +67,16 @@ public class RankFusion {
    */
   public List<FusedHit> fuse(
       List<ScoredChunk> vectorResults, List<ScoredChunk> keywordResults, int limit) {
+    return fuse(vectorResults, keywordResults, limit, 1.0, 1.0);
+  }
+
+  /** Weighted RRF. Weight 1.0/1.0 is the classic equal-weight fusion. */
+  public List<FusedHit> fuse(
+      List<ScoredChunk> vectorResults,
+      List<ScoredChunk> keywordResults,
+      int limit,
+      double vectorWeight,
+      double keywordWeight) {
     if (limit <= 0) {
       return List.of();
     }
@@ -90,7 +100,8 @@ public class RankFusion {
         .map(chunkId -> {
           Integer vectorRank = vectorRanks.get(chunkId);
           Integer keywordRank = keywordRanks.get(chunkId);
-          double score = reciprocal(vectorRank) + reciprocal(keywordRank);
+          double score =
+              vectorWeight * reciprocal(vectorRank) + keywordWeight * reciprocal(keywordRank);
           return new FusedHit(payloads.get(chunkId), score, vectorRank, keywordRank);
         })
         .sorted(
