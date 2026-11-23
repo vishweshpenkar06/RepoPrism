@@ -109,6 +109,8 @@ class RestGitHubClientTests {
     assertThat(RestGitHubClient.classify("README.markdown")).isEqualTo(DocumentKind.README);
     assertThat(RestGitHubClient.classify("README")).isEqualTo(DocumentKind.README);
     assertThat(RestGitHubClient.classify("docs/README")).isNull();
+    assertThat(RestGitHubClient.classify("README.mdx")).isEqualTo(DocumentKind.README);
+    assertThat(RestGitHubClient.classify("docs/guide.mdx")).isEqualTo(DocumentKind.DOC);
     assertThat(RestGitHubClient.classify("README.rst")).isNull();
     assertThat(RestGitHubClient.classify("CONTRIBUTING.md")).isEqualTo(DocumentKind.DOC);
     assertThat(RestGitHubClient.classify("docs/setup.md")).isEqualTo(DocumentKind.DOC);

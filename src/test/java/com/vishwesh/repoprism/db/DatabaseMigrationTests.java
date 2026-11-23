@@ -67,6 +67,20 @@ class DatabaseMigrationTests {
   }
 
   @Test
+  void chunksHaveAContentHashColumn() {
+    String type =
+        jdbcClient
+            .sql(
+                """
+                SELECT data_type FROM information_schema.columns
+                WHERE table_name = 'chunk' AND column_name = 'content_hash'
+                """)
+            .query(String.class)
+            .single();
+    assertThat(type).isEqualTo("text");
+  }
+
+  @Test
   void apiKeysHaveARole() {
     String defaultValue =
         jdbcClient

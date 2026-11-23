@@ -12,6 +12,7 @@ public class FakeEmbedder implements Embedder {
   public static final int DIMENSIONS = 384;
 
   private final AtomicInteger calls = new AtomicInteger();
+  private final AtomicInteger textCount = new AtomicInteger();
 
   @Override
   public int dimensions() {
@@ -27,9 +28,14 @@ public class FakeEmbedder implements Embedder {
     return calls.get();
   }
 
+  public int textCount() {
+    return textCount.get();
+  }
+
   @Override
   public List<float[]> embedAll(List<String> texts) {
     calls.incrementAndGet();
+    textCount.addAndGet(texts.size());
     List<float[]> vectors = new ArrayList<>(texts.size());
     for (String text : texts) {
       vectors.add(vectorFor(text));

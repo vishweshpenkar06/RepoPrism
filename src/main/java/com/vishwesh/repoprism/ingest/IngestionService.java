@@ -212,12 +212,29 @@ public class IngestionService {
       documentChunks = List.of(new Chunk(0, null, title, MarkdownChunker.estimateTokens(title)));
     }
 
-    List<float[]> embeddings = new ArrayList<>(documentChunks.size());
+    java.util.Optional<DocumentRow> existingDocument =
+        documents.findByRepositoryAndPathOrRef(repositoryId, source.pathOrRef());
+    Map<String, Long> existingByHash = new HashMap<>();
+    existingDocument.ifPresent(document ->
+        chunks
+            .findExistingHashes(document.id())
+            .forEach(chunk -> existingByHash.putIfAbsent(chunk.contentHash(), chunk.id())));
+
+    Map<String, String> textByHash = new java.util.LinkedHashMap<>();
+    for (Chunk chunk : documentChunks) {
+      textByHash.putIfAbsent(chunk.contentHash(), embeddingText(chunk));
+    }
+    List<String> hashesToEmbed =
+        textByHash.keySet().stream()
+            .filter(hashKey -> !existingByHash.containsKey(hashKey))
+            .toList();
+
+    Map<String, float[]> embeddings = new HashMap<>();
     int batchSize = Math.max(1, properties.embedding().batchSize());
-    for (int from = 0; from < documentChunks.size(); from += batchSize) {
-      List<Chunk> batch =
-          documentChunks.subList(from, Math.min(from + batchSize, documentChunks.size()));
-      List<String> texts = batch.stream().map(IngestionService::embeddingText).toList();
+    for (int from = 0; from < hashesToEmbed.size(); from += batchSize) {
+      List<String> batch =
+          hashesToEmbed.subList(from, Math.min(from + batchSize, hashesToEmbed.size()));
+      List<String> texts = batch.stream().map(textByHash::get).toList();
       try {
         embeddingPermits.acquire();
       } catch (InterruptedException e) {
@@ -225,24 +242,37 @@ public class IngestionService {
         throw new IllegalStateException("Interrupted while waiting for the embedder", e);
       }
       try {
-        embeddings.addAll(embedder.embedAll(texts));
+        List<float[]> vectors = embedder.embedAll(texts);
+        for (int i = 0; i < batch.size(); i++) {
+          embeddings.put(batch.get(i), vectors.get(i));
+        }
       } finally {
         embeddingPermits.release();
       }
     }
-    if (embeddings.size() != documentChunks.size()) {
-      throw new IllegalStateException("Embedding count mismatch for " + source.pathOrRef());
-    }
 
     List<Chunk> chunksToWrite = documentChunks;
+    List<String> keepHashes = List.copyOf(textByHash.keySet());
     transactions.executeWithoutResult(status -> {
       long documentId = documents.upsert(repositoryId, source, hash);
-      chunks.deleteByDocument(documentId);
-      chunks.insertAll(documentId, repositoryId, chunksToWrite, embeddings);
+      chunks.deleteByDocumentExcept(documentId, keepHashes);
+      for (Chunk chunk : chunksToWrite) {
+        Long existingId = existingByHash.get(chunk.contentHash());
+        if (existingId != null) {
+          chunks.updatePosition(existingId, chunk.ordinal(), chunk.headingPath());
+        } else {
+          float[] embedding = embeddings.get(chunk.contentHash());
+          if (embedding == null) {
+            throw new IllegalStateException(
+                "Missing embedding for new chunk in " + source.pathOrRef());
+          }
+          chunks.insert(documentId, repositoryId, chunk, embedding);
+        }
+      }
     });
 
     String key = DocumentRow.key(source.kind(), source.pathOrRef());
-    return new WriteResult(key, hash, documentChunks.size());
+    return new WriteResult(key, hash, hashesToEmbed.size());
   }
 
   private static String embeddingText(Chunk chunk) {

@@ -100,11 +100,12 @@ public class RestGitHubClient implements GitHubClient {
 
   static DocumentKind classify(String path) {
     String lower = path.toLowerCase(Locale.ROOT);
-    boolean rootReadme = !path.contains("/") && lower.matches("readme(\\.(md|markdown))?");
+    boolean rootReadme = !path.contains("/") && lower.matches("readme(\\.(md|markdown|mdx))?");
     if (rootReadme) {
       return DocumentKind.README;
     }
-    boolean markdown = lower.endsWith(".md") || lower.endsWith(".markdown");
+    boolean markdown =
+        lower.endsWith(".md") || lower.endsWith(".markdown") || lower.endsWith(".mdx");
     if (!markdown) {
       return null;
     }

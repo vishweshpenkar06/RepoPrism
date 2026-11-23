@@ -110,6 +110,29 @@ class IngestionServiceTests {
   }
 
   @Test
+  void reusesEmbeddingsForUnchangedChunks() {
+    String alpha = "# Alpha\n\n" + "alpha word ".repeat(120);
+    String beta = "# Beta\n\n" + "beta word ".repeat(120);
+    github.putMarkdown(DocumentKind.DOC, "docs/guide.md", alpha + "\n\n" + beta, "\"g1\"");
+    long[] ids = createRepo();
+    ingestionService.ingest(ids[0], ids[1]);
+    int firstCount = embedder.textCount();
+
+    github.putMarkdown(
+        DocumentKind.DOC,
+        "docs/guide.md",
+        alpha + "\n\n# Beta\n\n" + "changed word ".repeat(120),
+        "\"g2\"");
+    long secondJob = jobs.create(ids[0]);
+    ingestionService.ingest(ids[0], secondJob);
+
+    int embeddedThisRun = embedder.textCount() - firstCount;
+    assertThat(embeddedThisRun).isEqualTo(1);
+    assertThat(chunks.countByRepository(ids[0])).isEqualTo(2);
+    assertThat(jobs.findById(secondJob).orElseThrow().chunksWritten()).isEqualTo(1);
+  }
+
+  @Test
   void deletesDocumentsRemovedUpstream() {
     github
         .putMarkdown(DocumentKind.README, "README.md", "# Demo", "\"r1\"")

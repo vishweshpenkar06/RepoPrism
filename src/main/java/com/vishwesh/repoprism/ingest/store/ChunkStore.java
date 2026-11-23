@@ -18,12 +18,43 @@ public class ChunkStore {
     jdbc.sql("DELETE FROM chunk WHERE document_id = ?").param(documentId).update();
   }
 
+  public List<ExistingChunk> findExistingHashes(long documentId) {
+    return jdbc.sql(
+            "SELECT id, content_hash FROM chunk WHERE document_id = ? AND content_hash IS NOT NULL")
+        .param(documentId)
+        .query((rs, rowNum) -> new ExistingChunk(rs.getLong("id"), rs.getString("content_hash")))
+        .list();
+  }
+
+  /** Deletes chunks whose content hash is not in {@code keep}; an empty set deletes all chunks. */
+  public void deleteByDocumentExcept(long documentId, List<String> keep) {
+    if (keep.isEmpty()) {
+      deleteByDocument(documentId);
+      return;
+    }
+    String array = "{" + String.join(",", keep) + "}";
+    jdbc.sql(
+            """
+            DELETE FROM chunk
+            WHERE document_id = ?
+              AND (content_hash IS NULL OR content_hash <> ALL (?::text[]))
+            """)
+        .params(documentId, array)
+        .update();
+  }
+
+  public void updatePosition(long chunkId, int ordinal, String headingPath) {
+    jdbc.sql("UPDATE chunk SET ordinal = ?, heading_path = ? WHERE id = ?")
+        .params(ordinal, headingPath, chunkId)
+        .update();
+  }
+
   public void insert(long documentId, long repositoryId, Chunk chunk, float[] embedding) {
     jdbc.sql(
             """
             INSERT INTO chunk (document_id, repository_id, ordinal, heading_path, content,
-                               token_count, embedding)
-            VALUES (?, ?, ?, ?, ?, ?, ?::vector)
+                               token_count, embedding, content_hash)
+            VALUES (?, ?, ?, ?, ?, ?, ?::vector, ?)
             """)
         .params(
             documentId,
@@ -32,7 +63,8 @@ public class ChunkStore {
             chunk.headingPath(),
             chunk.content(),
             chunk.tokenCount(),
-            toVectorLiteral(embedding))
+            toVectorLiteral(embedding),
+            chunk.contentHash())
         .update();
   }
 
@@ -65,4 +97,6 @@ public class ChunkStore {
     builder.append(']');
     return builder.toString();
   }
+
+  public record ExistingChunk(long id, String contentHash) {}
 }

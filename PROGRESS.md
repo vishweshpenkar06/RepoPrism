@@ -237,6 +237,15 @@ agent-written under the owner's delegation (ADR-0016). Review before quoting as 
 - Migration V3 adds `api_key.role`; tests cover roles, admin CRUD, revocation, pagination, delete
   cascade and the ask deadline. 188 + new tests green.
 
+## v0.2.0 — M2: incremental chunk embeddings, .mdx (complete)
+
+- Migration V4 adds `chunk.content_hash`; the chunker hash includes `heading_path + content`.
+- Re-indexing a changed document now reuses embeddings for unchanged chunks: rows are matched by
+  content hash, positions updated, only new hashes embedded. Initial ingest unchanged; a two-section
+  doc with one edited section embeds exactly one chunk instead of two.
+- `.mdx` files are now ingested alongside `.md` (README/top-level/docs), with classifier tests.
+- Full suite green (196 tests).
+
 **Known issues:**
 - Issue ingestion is capped at 300 by design.
 - Vector search always returns nearest neighbours, so a query with no lexical match still returns
