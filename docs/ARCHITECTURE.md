@@ -2,7 +2,7 @@
 
 ## Status
 
-v0.1.0 complete: skeleton, configuration, schema, REST repo endpoints, GitHub ingestion, Markdown
+v0.2.0 complete: skeleton, configuration, schema, REST repo endpoints, GitHub ingestion, Markdown
 chunking, local ONNX embeddings, incremental re-index, hybrid retrieval (vector + FTS) fused with
 RRF, grounded `/ask` with citation verification and SSE streaming, prompt-injection defenses,
 answer/embedding caches, MCP tools over streamable HTTP and stdio, hashed API keys, request IDs,
@@ -101,6 +101,10 @@ Client --> REST API (MVC, /api/v1/*)        MCP Server (streamable HTTP + stdio)
   revocation, fail-closed; actuator exempt.
 - `RateLimitFilter`: per-key (IP fallback) token buckets with separate ask/search/general scopes,
   `RateLimit-*` headers and RFC 7807 429 with `Retry-After`.
+- `ApiKeyAuthorizationFilter`: `READ_ONLY` keys are limited to reads, ask and read-only MCP tools;
+  `ADMIN` keys manage repositories and keys. Admin endpoints: `/api/v1/admin/keys`.
+- Static UI at `/`: API key entry, repo selection, ask with SSE, citations and cross-repo search.
+  No build step; same-origin only.
 
 ## Observability and evaluation (implemented)
 

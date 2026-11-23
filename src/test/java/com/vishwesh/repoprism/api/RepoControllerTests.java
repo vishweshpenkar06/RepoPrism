@@ -188,7 +188,7 @@ class RepoControllerTests {
   void exposesBuildInfo() throws Exception {
     mvc.perform(get("/actuator/info"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.build.version").value("0.1.0"))
+        .andExpect(jsonPath("$.build.version").value("0.2.0"))
         .andExpect(jsonPath("$.build.artifact").value("repoprism"));
   }
 }

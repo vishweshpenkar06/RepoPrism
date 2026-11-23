@@ -8,7 +8,7 @@ Start the app with an API key and rate limiting disabled for measurement:
 ```bash
 export REPOPRISM_API_KEY=loadtest-key
 export RATE_LIMIT_ENABLED=false
-java -jar target/repoprism-0.1.0.jar
+java -jar target/repoprism-0.2.0.jar
 ```
 
 Run:

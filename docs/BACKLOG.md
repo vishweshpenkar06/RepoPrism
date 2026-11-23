@@ -1,6 +1,6 @@
 # Backlog
 
-Ideas outside the MASTERPLAN. Do not implement until v0.1.0 ships.
+Ideas outside the MASTERPLAN. Do not implement until v0.2.0 ships.
 
 - Redis-backed distributed cache and rate limiter (MASTERPLAN stretch goal).
 - Cross-encoder reranker and its measured effect (stretch goal).

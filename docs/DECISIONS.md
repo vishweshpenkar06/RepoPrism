@@ -309,7 +309,7 @@ credentials.
 the same image runs locally. Caddy gives automatic certificates with a two-line config.
 **Alternatives:** Fly.io (needs account/payment, Postgres+pgvector wiring), Railway/Render
 (managed Postgres without guaranteed pgvector), Kubernetes (overkill).
-**Tradeoff:** one node, per-node caches/rate limits, manual scaling; acceptable for v0.1.0.
+**Tradeoff:** one node, per-node caches/rate limits, manual scaling; acceptable for v0.2.0.
 
 ## ADR-0028: Container layout, read-only rootfs and ONNX native library
 
@@ -371,3 +371,50 @@ leaves `GRAFANA_PASSWORD` empty. Production Compose publishes only Caddy 80/443 
 unauthenticated-by-key MCP endpoint while keeping `docker compose up` working from a fresh clone.
 **Tradeoffs:** remote access to dev services requires an SSH tunnel; operators must set
 `GRAFANA_PASSWORD` for shared dev hosts. API keys remain required and rate limits remain enabled.
+
+## ADR-0032: API key roles and admin key management
+
+**Decision:** `api_key.role` is `ADMIN` (default) or `READ_ONLY` (V3). `READ_ONLY` keys may use GET
+endpoints, `POST .../ask`, and read-only MCP tools, but cannot create/delete/reindex repositories or
+touch `/api/v1/admin/**`. Admins can create keys (`POST /api/v1/admin/keys`, raw secret returned once),
+list them and revoke them. Authentication is cached for 60 s (`REPOPRISM_API_KEY_CACHE_TTL`), so
+revocation is immediate only with `0s`.
+**Why:** a public demo key must not be able to ingest arbitrary repositories; admin operations should
+not require SQL. Legacy rows become ADMIN so existing deployments keep working.
+**Tradeoff:** role changes/revocation can lag by the auth-cache TTL; there are only two roles, not
+fine-grained scopes.
+
+## ADR-0033: Incremental chunk embeddings via content hashes
+
+**Decision:** V4 adds `chunk.content_hash`, computed as SHA-256 of `heading_path + content`. When a
+document changes, chunks are matched by hash: unchanged rows keep their embeddings and only their
+ordinal/heading are updated; only new hashes are embedded. `.mdx` is ingested alongside `.md`.
+**Why:** re-indexing a large page with one edited section previously re-embedded the whole document.
+On a two-section test, one edited section now embeds one chunk instead of two. Hashing includes the
+heading because the embedding input includes it.
+**Tradeoff:** pre-V4 chunks have no hash and are re-embedded once; duplicate identical chunks inside
+one document share a hash but are still inserted separately.
+
+## ADR-0034: Search filters, cross-repository search and weighted RRF
+
+**Decision:** both retrievers accept an optional `kind` and `pathPrefix` filter. `GET /api/v1/search`
+searches across repositories (no repository predicate); MCP exposes `search_all_docs`. RRF uses
+configurable weights (`repoprism.retrieval.vector-weight` / `keyword-weight`, default 1.0/1.0).
+**Why:** users need to restrict to docs vs issues, search a monorepo's `docs/` subtree, or search
+everything they indexed. Weights allow tuning when one retriever is stronger for a corpus without
+changing the fusion algorithm.
+**Tradeoff:** cross-repo vector search can be slower and less precise on large corpora; filters use a
+prefix `LIKE`, not arbitrary SQL predicates.
+
+## ADR-0035: Refusal reasons, token metrics, static UI and alerts
+
+**Decision:** verified answers carry a `RefusalReason` (`NONE`, `NO_EVIDENCE`, `MODEL_REFUSED`,
+`NO_VALID_CITATIONS`, `SYSTEM_PROMPT_LEAK`) exposed by REST/MCP and cached. OpenAI-compatible
+gateways record prompt/completion token counters. A single static HTML page at `/` provides API-key
+entry, repo selection, ask (SSE), citations and cross-repo search without a frontend build. Prometheus
+alert rules cover ask p95, 5xx ratio, rate-limit spikes and ingestion inactivity.
+**Why:** clients need to distinguish "no evidence" from "model refused" from "bad citations"; token
+counts expose cost; the UI makes the demo self-serve; alerts make the service operable.
+**Tradeoff:** token usage is provider-reported and can be absent on some streams; the UI stores the
+API key in `localStorage` (same-origin only); alert thresholds are initial guesses and should be
+tuned with production traffic.

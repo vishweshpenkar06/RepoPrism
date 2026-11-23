@@ -23,7 +23,7 @@ Edit `.env`:
 
 ```dotenv
 DOMAIN=repoprism.example.com
-REPOPRISM_IMAGE=ghcr.io/OWNER/repoprism:0.1.0
+REPOPRISM_IMAGE=ghcr.io/OWNER/repoprism:0.2.0
 REPOPRISM_API_KEY=<openssl rand -hex 32>
 DB_PASSWORD=<random password>
 LLM_PROVIDER=openai          # or openrouter, groq, ollama...

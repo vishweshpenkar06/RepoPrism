@@ -25,10 +25,10 @@ demos, or any OpenAI-compatible endpoint for real answers.
 
 ### Live demo
 
-**URL:** <https://picture-wallpapers-organizational-valves.trycloudflare.com>
+**URL:** <https://cars-lasting-founder-islamic.trycloudflare.com>
 **Header:** `X-API-Key: <demo key>` (the owner shares the demo key out of band; it is not committed)
-Seeded repos: `encode/httpx`, `Kludex/starlette`. Try `GET /api/v1/repos/1/search?q=timeouts&k=5`
-or `POST /api/v1/repos/1/ask`.
+Seeded repos: `encode/httpx`, `Kludex/starlette`. Open the URL in a browser for the built-in chat UI,
+or try `GET /api/v1/repos/1/search?q=timeouts&k=5` / `POST /api/v1/repos/1/ask`.
 
 The demo key is public by design but rate limited (ask 5 burst / 0.05 per s, search 20 / 2, general
 30 / 1). The instance is a **temporary Cloudflare Quick Tunnel** from a workstation: it has no SLA
@@ -72,16 +72,16 @@ and stops when the host sleeps or the tunnel stops. Details:
 
 | Area | What you get |
 |---|---|
-| Ingestion | README, top-level markdown, `docs/**/*.md`, and up to 300 issues; ETag + content-hash incremental re-index; removal detection |
+| Ingestion | README, top-level markdown, `docs/**/*.md|.mdx`, and up to 300 issues; ETag + content-hash incremental re-index; unchanged chunks reuse embeddings |
 | Chunking | Heading-aware sections with `heading_path`, 500-token target / 800 hard max, ~12% overlap, code fences and tables preserved |
 | Embeddings | Local ONNX MiniLM (384d), batched on virtual threads with a configurable semaphore |
-| Retrieval | Vector cosine (HNSW), Postgres full-text (`ts_rank_cd`), parallel execution, RRF fusion with per-retriever ranks |
+| Retrieval | Vector cosine (HNSW), Postgres full-text (`ts_rank_cd`), parallel execution, RRF with configurable weights, kind/path filters, cross-repo search |
 | Answering | Grounded prompt with numbered untrusted-data blocks, structured JSON output, citation verification, refusal, SSE streaming |
 | Caching | Query-embedding cache and answer cache keyed by `(repoId, contentVersion, question, topK)` |
-| MCP | Four tools over streamable HTTP and stdio, LLM-oriented descriptions, untrusted-content delimiters |
-| Security | SSRF guard, hashed/revocable API keys, fail-closed auth, per-key token-bucket limits, prompt-injection defenses |
+| MCP | Six tools over streamable HTTP and stdio (`list_repositories`, `list_documents`, `search_docs`, `search_all_docs`, `ask_repo`, `get_document`) |
+| Security | SSRF guard, hashed/revocable keys with `ADMIN`/`READ_ONLY` roles, admin key API, fail-closed auth, per-key token-bucket limits, prompt-injection defenses |
 | Observability | Micrometer/Prometheus metrics, Grafana dashboard, structured JSON logs with request IDs, readiness including the embedding model |
-| Quality | 188 tests, Testcontainers, WireMock, JaCoCo gates, Spotless, gitleaks, Dependabot, k6 load tests, 72-case eval harness with real-model run |
+| Quality | 205 tests, Testcontainers, WireMock, JaCoCo gates, Spotless, gitleaks, Dependabot, k6 load tests, 72-case eval harness with real-model run |
 | Packaging | Multi-stage Dockerfile, non-root uid 1001, read-only rootfs, healthcheck, GHCR publishing, Compose stacks for dev and prod |
 
 ## Architecture
@@ -305,12 +305,17 @@ Full request/response documentation: [`docs/API.md`](docs/API.md).
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/api/v1/repos` | register `https://github.com/{owner}/{name}`, start async ingestion |
-| `GET` | `/api/v1/repos` | list repositories with status and latest job |
+| `GET` | `/api/v1/repos?page=&size=` | paginated repositories with status and latest job |
 | `GET` | `/api/v1/repos/{id}` | repository detail + latest job |
+| `DELETE` | `/api/v1/repos/{id}` | delete a repository and all data (admin only) |
 | `POST` | `/api/v1/repos/{id}/reindex` | incremental re-ingest |
-| `GET` | `/api/v1/repos/{id}/search?q=&k=` | hybrid search |
-| `POST` | `/api/v1/repos/{id}/ask` | grounded answer with citations |
+| `GET` | `/api/v1/repos/{id}/search?q=&k=&kind=&pathPrefix=` | hybrid search with optional filters |
+| `GET` | `/api/v1/search?q=&k=&kind=&pathPrefix=` | cross-repository hybrid search |
+| `POST` | `/api/v1/repos/{id}/ask` | grounded answer with citations and `refusalReason` |
 | `GET` | `/api/v1/repos/{id}/ask/stream` | SSE token stream + final JSON event |
+| `POST/GET` | `/api/v1/admin/keys` | admin-only key create/list |
+| `POST` | `/api/v1/admin/keys/{id}/revoke` | revoke a key |
+| `GET` | `/` | static chat UI (no key required to load) |
 
 All errors use RFC 7807 `ProblemDetail`. `X-API-Key` is required except for `/actuator/health`
 and `/actuator/prometheus` (protect Prometheus at the network layer). Responses carry
@@ -328,8 +333,10 @@ Four tools are exposed over **streamable HTTP** at `/mcp` (requires `X-API-Key`)
 | Tool | Inputs | Output |
 |---|---|---|
 | `list_repositories` | none | repos with id, slug, status |
-| `search_docs` | `repo` (`owner/name`), `query`, `limit` | ranked snippets, URLs, fused score, ranks |
-| `ask_repo` | `repo`, `question` | grounded answer, citations, `refused`, `cached` |
+| `list_documents` | `repo` | indexed document paths/titles/URLs (max 500) |
+| `search_docs` | `repo`, `query`, `limit`, optional `kind`/`pathPrefix` | ranked snippets, URLs, fused score |
+| `search_all_docs` | `query`, `limit`, optional `kind`/`pathPrefix` | cross-repo ranked snippets |
+| `ask_repo` | `repo`, `question` | grounded answer, citations, `refused`, `refusalReason`, `cached` |
 | `get_document` | `repo`, `path` or `issue-N` | full document text, capped at 20,000 chars |
 
 Retrieved text is wrapped in `<<<UNTRUSTED_DOCUMENT>>> ... <<<END_UNTRUSTED_DOCUMENT>>>` so an
@@ -520,24 +527,24 @@ rootfs).
 ## Development
 
 ```bash
-./mvnw verify                 # 188 tests, Testcontainers, Spotless, JaCoCo gates
+./mvnw verify                 # 205 tests, Testcontainers, Spotless, JaCoCo gates
 ./mvnw spotless:apply         # format
 ./mvnw -Peval verify          # eval with fake LLM (network, ~3 min)
 # real eval: set -a; source .env; set +a; GITHUB_TOKEN=$(gh auth token) ./mvnw -Peval verify
-./mvnw -DskipTests package    # build target/repoprism-0.1.0.jar
+./mvnw -DskipTests package    # build target/repoprism-0.2.0.jar
 ```
 
 Load tests (k6 v2.4.0):
 
 ```bash
 RATE_LIMIT_ENABLED=false REPOPRISM_API_KEY=loadtest-key \
-  java -jar target/repoprism-0.1.0.jar
+  java -jar target/repoprism-0.2.0.jar
 
 k6 run -e BASE_URL=http://localhost:8081 -e API_KEY=loadtest-key -e REPO_ID=1 load/search.js
 k6 run -e BASE_URL=http://localhost:8081 -e API_KEY=loadtest-key -e REPO_ID=1 load/ask_stubbed.js
 ```
 
-Architecture decisions live in [`docs/DECISIONS.md`](docs/DECISIONS.md) (29 ADRs). Keep secrets out
+Architecture decisions live in [`docs/DECISIONS.md`](docs/DECISIONS.md) (35 ADRs). Keep secrets out
 of the repository; use environment variables. See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 **Human checkpoints:** the six human-owned checkpoints in `MASTERPLAN.md` were delegated to the
@@ -559,8 +566,10 @@ Javadoc.
   not indexed; `.rst`, `.mdx`, and nested markdown outside `docs/` are skipped.
 - **Ingestion uses the default branch only**; there is no branch selection UI/API.
 - **No reranker yet.** RRF is the final ranking stage; a cross-encoder is a measured stretch goal.
-- **No end-to-end `/ask` deadline yet.** Retrieval stages have a 15 s bound and the LLM client has
-  its own timeout; the combined `ask.timeout` is not enforced end to end.
+- **No reranker yet.** RRF (optionally weighted) is the final ranking stage; an LLM/reranker stage is
+  still a measured backlog item.
+- **Read-only demo key.** Public keys can search/ask but not mutate repositories; admin keys stay
+  private. Key revocation is immediate when the auth cache TTL is `0s`, otherwise within the TTL.
 - **Benchmarks are single runs** on a shared desktop; treat ±10% as noise.
 - **No admin API for keys.** Bootstrap from env or insert hashes via SQL; revocation is SQL.
 - **Temporary public demo.** The live URL uses a Cloudflare Quick Tunnel from a workstation; it is
@@ -568,7 +577,7 @@ Javadoc.
 
 ## Roadmap
 
-Post-v0.1.0, from [`docs/BACKLOG.md`](docs/BACKLOG.md):
+Post-v0.2.0, from [`docs/BACKLOG.md`](docs/BACKLOG.md):
 
 1. Cross-encoder reranker measured in the eval report.
 2. Redis-backed distributed cache and rate limiter.

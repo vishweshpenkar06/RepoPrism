@@ -17,7 +17,7 @@ services:
     restart: unless-stopped
 
   app:
-    image: ${REPOPRISM_IMAGE:?set REPOPRISM_IMAGE, e.g. ghcr.io/owner/repoprism:0.1.0}
+    image: ${REPOPRISM_IMAGE:?set REPOPRISM_IMAGE, e.g. ghcr.io/owner/repoprism:0.2.0}
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-repoprism}
       DB_USERNAME: ${DB_USERNAME:-repoprism}

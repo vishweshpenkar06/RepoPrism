@@ -48,7 +48,7 @@ EMBEDDING_CACHE_DIR=/tmp/repolens-onnx
 systemd-run --user --unit=repoprism-demo --collect \
   --property=EnvironmentFile=/home/vishwesh/.config/repoprism-demo.env \
   --working-directory="$PWD" \
-  /usr/lib/jvm/java-25-openjdk/bin/java -jar target/repoprism-0.1.0.jar
+  /usr/lib/jvm/java-25-openjdk/bin/java -jar target/repoprism-0.2.0.jar
 
 systemd-run --user --unit=repoprism-tunnel --collect \
   ~/.local/bin/cloudflared tunnel --url http://localhost:8081 --no-autoupdate

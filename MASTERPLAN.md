@@ -390,7 +390,7 @@ Each phase ends with: build green, tests green, committed, `PROGRESS.md` updated
 ### Phase 6: Ship (Day 7)
 - Production Dockerfile (multi-stage, non-root, layered jars), image published to GHCR via CI.
 - Deploy a public instance pre-loaded with 2-3 repos. Protect with a demo API key and rate limits.
-- Polish README (see Section 14), architecture diagram (Mermaid), 2-minute demo video/GIF, LICENSE (MIT or Apache-2.0), `SECURITY.md`, `CONTRIBUTING.md`, GitHub release `v0.1.0`.
+- Polish README (see Section 14), architecture diagram (Mermaid), 2-minute demo video/GIF, LICENSE (MIT or Apache-2.0), `SECURITY.md`, `CONTRIBUTING.md`, GitHub release `v0.2.0`.
 - **HUMAN CHECKPOINT 6:** the human records the demo and writes the final README "Results" and "What I'd do next" sections.
 
 ---
@@ -428,7 +428,7 @@ Each phase ends with: build green, tests green, committed, `PROGRESS.md` updated
 
 ---
 
-## 16. Stretch goals (only after v0.1.0 ships)
+## 16. Stretch goals (only after v0.2.0 ships)
 
 1. Cross-encoder reranker stage and measure its effect in the eval report.
 2. Redis-backed distributed rate limiter.
@@ -440,7 +440,7 @@ Each phase ends with: build green, tests green, committed, `PROGRESS.md` updated
 
 ---
 
-## 17. Definition of done (v0.1.0)
+## 17. Definition of done (v0.2.0)
 
 - [ ] `docker compose up` brings up everything from a clean clone.
 - [ ] Ingest, search, ask, and MCP tools work on at least 2 real repos.
@@ -489,7 +489,7 @@ Be honest and confident on the resume: *"Designed and built with AI-assisted too
 ## 21. Appendix D: Launch checklist
 
 - [ ] GitHub repo pinned, topics set (`java`, `spring-boot`, `mcp`, `rag`, `pgvector`).
-- [ ] Release `v0.1.0` with notes.
+- [ ] Release `v0.2.0` with notes.
 - [ ] LinkedIn post with GIF and one real number.
 - [ ] Post to r/java, Hacker News "Show HN", and relevant MCP communities.
 - [ ] Open 3-5 `good first issue` items from the backlog.

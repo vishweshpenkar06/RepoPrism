@@ -5,9 +5,13 @@ RepoPrism exposes four MCP tools over **streamable HTTP** (`/mcp`) and **stdio**
 | Tool | Inputs | Returns |
 |---|---|---|
 | `list_repositories` | none | repositories with id, slug, status |
-| `search_docs` | `repo` (`owner/name`), `query`, `limit` (1..12) | ranked snippets, URLs, fused score, ranks |
-| `ask_repo` | `repo`, `question` | grounded answer with citations, `refused`, `cached` |
+| `list_documents` | `repo` | indexed documents (kind, path, title, URL; max 500) |
+| `search_docs` | `repo`, `query`, `limit` (1..12), optional `kind`/`pathPrefix` | ranked snippets, URLs, fused score |
+| `search_all_docs` | `query`, `limit`, optional `kind`/`pathPrefix` | cross-repository ranked snippets |
+| `ask_repo` | `repo`, `question` | grounded answer, citations, `refused`, `refusalReason`, `cached` |
 | `get_document` | `repo`, `path` (path or `issue-N`) | full document text, capped at 20,000 chars |
+
+All tools are read-only. HTTP keys can be `READ_ONLY`; admin operations are REST-only.
 
 Retrieved text is wrapped in `<<<UNTRUSTED_DOCUMENT>>> ... <<<END_UNTRUSTED_DOCUMENT>>>` so an
 assistant can treat it as data, never instructions.
@@ -32,7 +36,7 @@ Claude Desktop launches the server as a child process. Logs must not go to stdou
     "repoprism": {
       "command": "/ABSOLUTE/PATH/TO/java",
       "args": [
-        "-jar", "/ABSOLUTE/PATH/TO/repoprism-0.1.0.jar",
+        "-jar", "/ABSOLUTE/PATH/TO/repoprism-0.2.0.jar",
         "--spring.main.web-application-type=none",
         "--spring.ai.mcp.server.stdio=true",
         "--logging.config=classpath:logback-stdio.xml"

@@ -19,7 +19,7 @@ spring:
     mcp:
       server:
         name: repoprism
-        version: 0.1.0
+        version: 0.2.0
         type: sync
         protocol: ${MCP_PROTOCOL:streamable}
         stdio: ${MCP_STDIO:false}

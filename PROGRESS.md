@@ -92,7 +92,7 @@ agent-written under the owner's delegation (ADR-0016). Review before quoting as 
 
 ## Phase 6 — Ship (in progress: packaging complete, deploy/demo pending owner)
 
-- Version bumped to `0.1.0`; production Dockerfile: multi-stage, JRE 25, non-root uid 1001,
+- Version bumped to `0.2.0`; production Dockerfile: multi-stage, JRE 25, non-root uid 1001,
   read-only rootfs, no-new-privileges, healthcheck, ONNX cache volume, layered `jar + lib/` cache.
 - `docker compose up --build` runs app + Postgres/pgvector + Prometheus + Grafana; app verified
   healthy in-container, `uid=1001(app)`, read-only rootfs, API key enforced (401/200).
@@ -103,7 +103,7 @@ agent-written under the owner's delegation (ADR-0016). Review before quoting as 
 - Docs: README architecture diagram/results/limitations/roadmap, `docs/DEMO.md` + `scripts/demo.sh`,
   `SECURITY.md`, `CONTRIBUTING.md`, MIT `LICENSE`, `RELEASE_NOTES.md`.
 - **Pending owner:** host/domain + LLM key for the public demo, demo GIF (checkpoint 6 recording),
-  and GitHub repo/push/release `v0.1.0` (no git remote configured).
+  and GitHub repo/push/release `v0.2.0` (no git remote configured).
 - CHECKPOINT 6 results/demo prose is agent-written under the delegation; the video is not.
 
 ## Polish pass (post-Phase 6)
@@ -220,7 +220,7 @@ agent-written under the owner's delegation (ADR-0016). Review before quoting as 
 - CI's gitleaks step rejected a demo key committed in the README; removed it, rotated the demo key,
   revoked the old hash in Neon, and moved the release tag to the cleaned commit. The demo key is shared
   out of band only.
-- Renamed the GitHub repository to `vishweshpenkar06/RepoPrism`, pushed the code and tag `v0.1.0`,
+- Renamed the GitHub repository to `vishweshpenkar06/RepoPrism`, pushed the code and tag `v0.2.0`,
   and published the GitHub release. CI builds the RepoPrism image on `master`/tags.
 - 188 tests green.
 
@@ -267,6 +267,16 @@ agent-written under the owner's delegation (ADR-0016). Review before quoting as 
 - Prometheus alert rules committed (`deploy/prometheus/alerts.yml`) and mounted in Compose:
   high ask p95, 5xx ratio, rate-limit spike, ingestion inactivity.
 - Tests cover the static page and `list_documents`; full suite green.
+
+## v0.2.0 — M6: docs, version, live redeploy (complete)
+
+- Bumped to `0.2.0`; docs/API/MCP/Architecture and four ADRs cover roles, admin keys, incremental
+  chunk hashes, filters/global/weighted RRF, refusal reasons, token metrics, UI and alerts.
+- Live demo redeployed with the v0.2.0 jar and Neon migrations V3/V4. The public bootstrap key is now
+  `READ_ONLY`; a private `ADMIN` key was inserted for management. New tunnel URL verified: health,
+  UI, repos, filtered search, global search, 403 on mutation, and a real cited answer.
+- Demo re-recorded as RepoPrism v0.2.0. Evaluation remains 72 cases; 205 tests green.
+- v0.2.0 tag and GitHub release published; CI on master/tag expected green.
 
 **Known issues:**
 - Issue ingestion is capped at 300 by design.

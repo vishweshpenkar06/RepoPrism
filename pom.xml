@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.vishwesh</groupId>
 	<artifactId>repoprism</artifactId>
-	<version>0.1.0</version>
+	<version>0.2.0</version>
 	<name>repoprism</name>
 	<description>Self-hosted RAG service and MCP server for GitHub documentation</description>
 	<url>https://github.com/vishweshpenkar06/RepoPrism</url>
