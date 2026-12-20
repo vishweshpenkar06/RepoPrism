@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.2</version>
+		<version>4.2.0</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.vishwesh</groupId>
@@ -33,7 +33,7 @@
 
 	<properties>
 		<java.version>25</java.version>
-		<spring-ai.version>2.0.2</spring-ai.version>
+		<spring-ai.version>2.1.0</spring-ai.version>
 		<spotless.version>3.11.0</spotless.version>
 		<google-java-format.version>2.0.0</google-java-format.version>
 		<jacoco.version>0.8.16</jacoco.version>
