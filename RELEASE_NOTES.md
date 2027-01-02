@@ -33,16 +33,14 @@ with verified citations, and exposes the same capabilities as an MCP server.
   (platform); virtual threads do not help the DB-bound endpoint.
 - 205 tests, coverage gates, Spotless, gitleaks and CI green.
 
-## Live demo
+## Demo
 
-**Temporary Cloudflare Quick Tunnel:** https://cars-lasting-founder-islamic.trycloudflare.com
-
-The demo key is shared out of band (rate limited, read-only). The tunnel stops if the host sleeps.
+There is no hosted demo. See `docs/demo.gif` for the recorded terminal demo and `docs/DEMO.md` for the commands to reproduce it locally.
 
 ## Known limitations
 
 - Answer quality is measured on free-tier models (`gpt-oss-20b`, `qwen` judge), not a frontier model.
 - No reranker yet; RRF/weights are the final ranking stage.
 - Caches and rate limiting are in-process (single node).
-- The public demo is a temporary tunnel, not a permanent deployment.
+- No public hosted demo; use the recorded `docs/demo.gif` or run it locally with Docker Compose.
 - Cases are agent-drafted and marked for human review.

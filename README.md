@@ -4,8 +4,6 @@ RepoPrism is a self-hosted Java service that answers questions about a GitHub re
 
 ![RepoPrism demo](docs/demo.gif)
 
-**Live demo (temporary):** <https://cars-lasting-founder-islamic.trycloudflare.com> — seeded with `encode/httpx` and `Kludex/starlette`; key is shared out of band.
-
 ## Results
 
 72-case eval (56 retrieval cases). Details: [`docs/EVAL.md`](docs/EVAL.md), [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
